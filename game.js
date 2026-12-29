@@ -29,6 +29,7 @@
   const phase18Btn = document.getElementById("phase18Btn");
   const phase19Btn = document.getElementById("phase19Btn");
   const phase20Btn = document.getElementById("phase20Btn");
+  const phase21Btn = document.getElementById("phase21Btn");
   const sparkCountEl = document.getElementById("sparkCount");
   const timerEl = document.getElementById("timer");
   const resetBtn = document.getElementById("resetBtn");
@@ -830,6 +831,49 @@
         { text: "Time jumps across moving shuttles & anodes!", x: 490, y: 238 },
       ],
     },
+    21: {
+      levelBadge: "LEVEL 4",
+      levelTitle: "The Master Hypsometer",
+      subtitle: "Phase 21 · Multiple Tungsten Filament Machines",
+      spawn: { x: 45, y: 412 },
+      platforms: [
+        { x: 0, y: 460, w: 220, h: 80, label: "CONTROL FLOOR" },
+        { x: 270, y: 390, w: 150, h: 22, label: "MACHINE F1" },
+        { x: 95, y: 270, w: 135, h: 22, label: "MACHINE F2" },
+        { x: 475, y: 300, w: 155, h: 22, label: "SHUTTLE", moving: true, axis: "y", range: 30, speed: 1.2, phase: 0 },
+        { x: 695, y: 165, w: 265, h: 375, label: "MACHINE F3" },
+      ],
+      beacon: { x: 870, y: 100, r: 24 },
+      sparks: [
+        { x: 162, y: 228 },
+        { x: 345, y: 345 },
+        { x: 550, y: 245 },
+        { x: 650, y: 170 },
+        { x: 780, y: 120 },
+      ],
+      powerCell: null,
+      switchObj: null,
+      conduit: [],
+      tubes: [
+        { id: 1, x: 626, y: 95, w: 54, h: 205, valveX: 555, valveY: 300, active: false, lift: 830 },
+      ],
+      bumpers: [
+        { x: 185, y: 448, r: 24, angle: -0.62, launchVx: 225, launchVy: -600, cooldown: 0, hitAnim: 0 },
+      ],
+      bumperWalls: [],
+      anodes: [],
+      mechanisms: [
+        { id: "F1", x: 345, y: 390, active: false },
+        { id: "F2", x: 162, y: 270, active: false },
+        { id: "F3", x: 765, y: 165, active: false },
+      ],
+      winBadge: "PHASE 21 COMPLETE",
+      winTitle: "All Filaments Online!",
+      winDesc: "You powered F1, F2, and F3 across The Master Hypsometer.",
+      hints: [
+        { text: "Activate F1, F2 & F3 (E)!", x: 460, y: 215 },
+      ],
+    },
   };
 
   // State
@@ -885,6 +929,7 @@
     phase18Btn.classList.toggle("active", num === 18);
     phase19Btn.classList.toggle("active", num === 19);
     phase20Btn.classList.toggle("active", num === 20);
+    phase21Btn.classList.toggle("active", num === 21);
     levelBadgeEl.textContent = phase.levelBadge || "LEVEL 1";
     levelTitleEl.textContent = phase.levelTitle || "The Beginner Laboratory";
     phaseSubtitleEl.textContent = phase.subtitle;
@@ -1063,11 +1108,18 @@
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Reach the Master Deck</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Filament Beacon</span></div>
       `;
-    } else {
+    } else if (currentPhase === 20) {
       objectivesEl.innerHTML = `
         <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Cross the Moving Shuttles</span></div>
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Dodge the Heated Anodes</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Reach the Master Exit</span></div>
+      `;
+    } else {
+      const doneCount = mechanisms.filter((m) => m.active).length;
+      objectivesEl.innerHTML = `
+        <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Activate Filaments (${doneCount}/3)</span></div>
+        <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Pressurize Tube (<kbd>E</kbd>)</span></div>
+        <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Lit Beacon</span></div>
       `;
     }
   }
@@ -1199,9 +1251,14 @@
       o1.classList.toggle("done", usedBumper && wallBounces >= 2);
       o2.classList.toggle("done", player.x >= 695 && player.y + player.h <= 165);
       o3.classList.toggle("done", won);
-    } else {
+    } else if (currentPhase === 20) {
       o1.classList.toggle("done", player.x >= 430);
       o2.classList.toggle("done", player.x >= 770 && player.y + player.h <= 180);
+      o3.classList.toggle("done", won);
+    } else {
+      const doneCount = mechanisms.filter((m) => m.active).length;
+      o1.classList.toggle("done", doneCount >= 3);
+      o2.classList.toggle("done", pressurizedAnyTube);
       o3.classList.toggle("done", won);
     }
   }
@@ -1324,8 +1381,9 @@
   phase18Btn.addEventListener("click", () => loadPhase(18));
   phase19Btn.addEventListener("click", () => loadPhase(19));
   phase20Btn.addEventListener("click", () => loadPhase(20));
+  phase21Btn.addEventListener("click", () => loadPhase(21));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 20) loadPhase(currentPhase + 1);
+    if (currentPhase < 21) loadPhase(currentPhase + 1);
     else loadPhase(1);
   });
 
@@ -1600,7 +1658,7 @@
           winBadgeEl.textContent = phase.winBadge;
           winTitleEl.textContent = phase.winTitle;
           winDescEl.textContent = phase.winDesc;
-          nextPhaseBtn.textContent = currentPhase < 20 ? "Next Phase →" : "Back to P1";
+          nextPhaseBtn.textContent = currentPhase < 21 ? "Next Phase →" : "Back to P1";
           finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
           finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
           finalJumpsEl.textContent = `${jumps}`;
@@ -1664,7 +1722,7 @@
         winBadgeEl.textContent = phase.winBadge;
         winTitleEl.textContent = phase.winTitle;
         winDescEl.textContent = phase.winDesc;
-        nextPhaseBtn.textContent = currentPhase < 20 ? "Next Phase →" : "Back to P1";
+        nextPhaseBtn.textContent = currentPhase < 21 ? "Next Phase →" : "Back to P1";
         finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
         finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
         finalJumpsEl.textContent = `${jumps}`;
