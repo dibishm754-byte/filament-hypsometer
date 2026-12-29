@@ -24,6 +24,7 @@
   const phase13Btn = document.getElementById("phase13Btn");
   const phase14Btn = document.getElementById("phase14Btn");
   const phase15Btn = document.getElementById("phase15Btn");
+  const phase16Btn = document.getElementById("phase16Btn");
   const sparkCountEl = document.getElementById("sparkCount");
   const timerEl = document.getElementById("timer");
   const resetBtn = document.getElementById("resetBtn");
@@ -615,6 +616,51 @@
         { text: "3. Upper Wall →", x: 380, y: 132 },
       ],
     },
+    16: {
+      levelBadge: "LEVEL 3",
+      levelTitle: "The Overheating Laboratory",
+      subtitle: "Phase 16 · Three-Point Elevation Puzzle",
+      spawn: { x: 50, y: 412 },
+      platforms: [
+        { x: 0, y: 460, w: 220, h: 80, label: "BASE (0m)" },
+        { x: 270, y: 395, w: 140, h: 22, label: "PT 1 (23m)" },
+        { x: 100, y: 270, w: 130, h: 22, label: "PT 2 (66m)" },
+        { x: 470, y: 300, w: 150, h: 22, label: "SHUTTLE", moving: true, axis: "y", range: 35, speed: 1.2, phase: 0 },
+        { x: 690, y: 165, w: 270, h: 375, label: "PT 3 (103m)" },
+      ],
+      beacon: { x: 870, y: 100, r: 24 },
+      sparks: [
+        { x: 165, y: 228 },
+        { x: 340, y: 350 },
+        { x: 545, y: 245 },
+        { x: 645, y: 175 },
+        { x: 790, y: 120 },
+      ],
+      powerCell: null,
+      switchObj: null,
+      conduit: [],
+      tubes: [
+        { id: 1, x: 622, y: 95, w: 54, h: 205, valveX: 550, valveY: 300, active: false, lift: 830 },
+      ],
+      bumpers: [
+        { x: 185, y: 448, r: 24, angle: -0.62, launchVx: 225, launchVy: -600, cooldown: 0, hitAnim: 0 },
+      ],
+      bumperWalls: [],
+      anodes: [
+        { x: 370, y: 359, w: 24, h: 36, offset: 0.7 },
+      ],
+      mechanisms: [
+        { id: "E1", x: 320, y: 395, active: false },
+        { id: "E2", x: 165, y: 270, active: false },
+        { id: "E3", x: 760, y: 165, active: false },
+      ],
+      winBadge: "PHASE 16 COMPLETE",
+      winTitle: "Three-Point Puzzle Solved!",
+      winDesc: "You measured and activated E1, E2, and E3 across the Overheating Laboratory.",
+      hints: [
+        { text: "Activate E1, E2 & E3 (E)!", x: 460, y: 215 },
+      ],
+    },
   };
 
   // State
@@ -665,6 +711,7 @@
     phase13Btn.classList.toggle("active", num === 13);
     phase14Btn.classList.toggle("active", num === 14);
     phase15Btn.classList.toggle("active", num === 15);
+    phase16Btn.classList.toggle("active", num === 16);
     levelBadgeEl.textContent = phase.levelBadge || "LEVEL 1";
     levelTitleEl.textContent = phase.levelTitle || "The Beginner Laboratory";
     phaseSubtitleEl.textContent = phase.subtitle;
@@ -812,11 +859,17 @@
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Ride the Vertical Shuttle</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Reach the Cooling Exit</span></div>
       `;
-    } else {
+    } else if (currentPhase === 15) {
       objectivesEl.innerHTML = `
         <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Chain 2 Indirect Wall Rebounds</span></div>
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Reach the High Summit</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Filament Beacon</span></div>
+      `;
+    } else {
+      objectivesEl.innerHTML = `
+        <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Activate E1 &amp; E2 (<kbd>E</kbd>)</span></div>
+        <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Activate E3 at Summit (<kbd>E</kbd>)</span></div>
+        <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Lit Beacon</span></div>
       `;
     }
   }
@@ -923,9 +976,16 @@
       o1.classList.toggle("done", player.x >= 560);
       o2.classList.toggle("done", player.x >= 600);
       o3.classList.toggle("done", won);
-    } else {
+    } else if (currentPhase === 15) {
       o1.classList.toggle("done", wallBounces >= 2);
       o2.classList.toggle("done", player.x >= 655 && player.y + player.h <= 165);
+      o3.classList.toggle("done", won);
+    } else {
+      const m1 = mechanisms[0];
+      const m2 = mechanisms[1];
+      const m3 = mechanisms[2];
+      o1.classList.toggle("done", !!(m1 && m1.active && m2 && m2.active));
+      o2.classList.toggle("done", !!(m3 && m3.active));
       o3.classList.toggle("done", won);
     }
   }
@@ -1043,8 +1103,9 @@
   phase13Btn.addEventListener("click", () => loadPhase(13));
   phase14Btn.addEventListener("click", () => loadPhase(14));
   phase15Btn.addEventListener("click", () => loadPhase(15));
+  phase16Btn.addEventListener("click", () => loadPhase(16));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 15) loadPhase(currentPhase + 1);
+    if (currentPhase < 16) loadPhase(currentPhase + 1);
     else loadPhase(1);
   });
 
@@ -1319,7 +1380,7 @@
           winBadgeEl.textContent = phase.winBadge;
           winTitleEl.textContent = phase.winTitle;
           winDescEl.textContent = phase.winDesc;
-          nextPhaseBtn.textContent = currentPhase < 15 ? "Next Phase →" : "Back to P1";
+          nextPhaseBtn.textContent = currentPhase < 16 ? "Next Phase →" : "Back to P1";
           finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
           finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
           finalJumpsEl.textContent = `${jumps}`;
@@ -1383,7 +1444,7 @@
         winBadgeEl.textContent = phase.winBadge;
         winTitleEl.textContent = phase.winTitle;
         winDescEl.textContent = phase.winDesc;
-        nextPhaseBtn.textContent = currentPhase < 15 ? "Next Phase →" : "Back to P1";
+        nextPhaseBtn.textContent = currentPhase < 16 ? "Next Phase →" : "Back to P1";
         finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
         finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
         finalJumpsEl.textContent = `${jumps}`;
@@ -1937,7 +1998,7 @@
   }
 
   function drawElevationGauge() {
-    if (currentPhase !== 4 && currentPhase !== 6 && currentPhase !== 12) return;
+    if (currentPhase !== 4 && currentPhase !== 6 && currentPhase !== 12 && currentPhase !== 16) return;
     const alt = Math.max(0, Math.round((460 - (player.y + player.h)) * 0.35));
     const kPa = (101.3 - alt * 0.012).toFixed(1);
 
