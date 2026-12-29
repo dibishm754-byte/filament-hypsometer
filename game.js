@@ -21,6 +21,7 @@
   const phase10Btn = document.getElementById("phase10Btn");
   const phase11Btn = document.getElementById("phase11Btn");
   const phase12Btn = document.getElementById("phase12Btn");
+  const phase13Btn = document.getElementById("phase13Btn");
   const sparkCountEl = document.getElementById("sparkCount");
   const timerEl = document.getElementById("timer");
   const resetBtn = document.getElementById("resetBtn");
@@ -493,6 +494,43 @@
         { text: "H1 West + H2 Summit → Beacon!", x: 485, y: 220 },
       ],
     },
+    13: {
+      levelBadge: "LEVEL 3",
+      levelTitle: "The Overheating Laboratory",
+      subtitle: "Phase 13 · Moving Platforms",
+      spawn: { x: 55, y: 412 },
+      platforms: [
+        { x: 0, y: 460, w: 200, h: 80, label: "THERMAL ENTRY" },
+        { x: 250, y: 390, w: 120, h: 20, label: "SHUTTLE A", moving: true, axis: "x", range: 85, speed: 1.5, phase: 0 },
+        { x: 460, y: 300, w: 120, h: 20, label: "ELEVATOR B", moving: true, axis: "y", range: 70, speed: 1.35, phase: 1.2 },
+        { x: 640, y: 225, w: 110, h: 20, label: "SHUTTLE C", moving: true, axis: "x", range: 60, speed: 1.8, phase: 2.1 },
+        { x: 790, y: 175, w: 170, h: 365, label: "COOLING BAY" },
+      ],
+      beacon: { x: 875, y: 112, r: 24 },
+      sparks: [
+        { x: 310, y: 345 },
+        { x: 520, y: 240 },
+        { x: 695, y: 180 },
+        { x: 815, y: 132 },
+        { x: 875, y: 132 },
+      ],
+      powerCell: null,
+      switchObj: null,
+      conduit: [],
+      tubes: [],
+      bumpers: [],
+      bumperWalls: [],
+      anodes: [
+        { x: 145, y: 424, w: 24, h: 36, offset: 0.5 },
+      ],
+      mechanisms: [],
+      winBadge: "PHASE 13 COMPLETE",
+      winTitle: "Thermal Transit Complete!",
+      winDesc: "You rode the moving platforms across the Overheating Laboratory.",
+      hints: [
+        { text: "Ride the Moving Shuttles →", x: 310, y: 325 },
+      ],
+    },
   };
 
   // State
@@ -513,6 +551,7 @@
   let bumperWalls = [];
   let anodes = [];
   let mechanisms = [];
+  let platforms = [];
   let usedBumper = false;
   let wallBounces = 0;
   let energyBall = null;
@@ -539,6 +578,7 @@
     phase10Btn.classList.toggle("active", num === 10);
     phase11Btn.classList.toggle("active", num === 11);
     phase12Btn.classList.toggle("active", num === 12);
+    phase13Btn.classList.toggle("active", num === 13);
     levelBadgeEl.textContent = phase.levelBadge || "LEVEL 1";
     levelTitleEl.textContent = phase.levelTitle || "The Beginner Laboratory";
     phaseSubtitleEl.textContent = phase.subtitle;
@@ -572,8 +612,15 @@
     movedRight = false;
     didJump = false;
     hasCell = false;
-    filamentActive = currentPhase === 1 || currentPhase === 3 || currentPhase === 5 || currentPhase === 7 || currentPhase === 8 || currentPhase === 9 || currentPhase === 10;
+    filamentActive = currentPhase === 1 || currentPhase === 3 || currentPhase === 5 || currentPhase === 7 || currentPhase === 8 || currentPhase === 9 || currentPhase === 10 || currentPhase === 13;
     filamentGlow = filamentActive ? 1 : 0;
+    platforms = phase.platforms.map((p) => ({
+      ...p,
+      baseX: p.x,
+      baseY: p.y,
+      dx: 0,
+      dy: 0,
+    }));
     tubes = (phase.tubes || []).map((t) => ({ ...t, active: false }));
     bumpers = (phase.bumpers || []).map((b) => ({ ...b, cooldown: 0, hitAnim: 0 }));
     bumperWalls = (phase.bumperWalls || []).map((w) => ({ ...w, cooldown: 0, hitAnim: 0 }));
@@ -661,11 +708,17 @@
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Activate Mechanism H2 (<kbd>E</kbd>)</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Reach the Lit Beacon</span></div>
       `;
-    } else {
+    } else if (currentPhase === 12) {
       objectivesEl.innerHTML = `
         <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Activate H1 &amp; H2 (<kbd>E</kbd>)</span></div>
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Pressurize the Tube (<kbd>E</kbd>)</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Complete Level 2</span></div>
+      `;
+    } else {
+      objectivesEl.innerHTML = `
+        <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Board a Moving Platform</span></div>
+        <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Cross to the Cooling Bay</span></div>
+        <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Filament Beacon</span></div>
       `;
     }
   }
@@ -759,10 +812,14 @@
       o1.classList.toggle("done", !!(m1 && m1.active));
       o2.classList.toggle("done", !!(m2 && m2.active));
       o3.classList.toggle("done", won);
-    } else {
+    } else if (currentPhase === 12) {
       const allOn = mechanisms.length > 0 && mechanisms.every((m) => m.active);
       o1.classList.toggle("done", allOn);
       o2.classList.toggle("done", pressurizedAnyTube);
+      o3.classList.toggle("done", won);
+    } else {
+      o1.classList.toggle("done", player.x >= 250);
+      o2.classList.toggle("done", player.x >= 785 && player.y + player.h <= 185);
       o3.classList.toggle("done", won);
     }
   }
@@ -877,8 +934,9 @@
   phase10Btn.addEventListener("click", () => loadPhase(10));
   phase11Btn.addEventListener("click", () => loadPhase(11));
   phase12Btn.addEventListener("click", () => loadPhase(12));
+  phase13Btn.addEventListener("click", () => loadPhase(13));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 12) loadPhase(currentPhase + 1);
+    if (currentPhase < 13) loadPhase(currentPhase + 1);
     else loadPhase(1);
   });
 
@@ -949,6 +1007,35 @@
       }
     }
 
+    // Update moving platforms
+    for (const p of platforms) {
+      const prevX = p.x;
+      const prevY = p.y;
+      if (p.moving) {
+        const offset = Math.sin(elapsed * p.speed + (p.phase || 0)) * p.range;
+        if (p.axis === "x") p.x = p.baseX + offset;
+        else p.y = p.baseY + offset;
+      }
+      p.dx = p.x - prevX;
+      p.dy = p.y - prevY;
+    }
+
+    // Carry player if standing on a moving platform
+    if (player.grounded) {
+      for (const p of platforms) {
+        if (!p.moving) continue;
+        const onTop =
+          Math.abs(player.y + player.h - p.baseY < 1000 ? player.y + player.h - (p.y - p.dy) : 999) < 8 &&
+          player.x + player.w > p.x - p.dx &&
+          player.x < p.x - p.dx + p.w;
+        if (onTop) {
+          player.x += p.dx;
+          player.y += p.dy;
+          break;
+        }
+      }
+    }
+
     // Move X
     player.x += player.vx * dt;
     if (player.x < 0) {
@@ -960,7 +1047,7 @@
       player.vx = 0;
     }
 
-    for (const p of phase.platforms) {
+    for (const p of platforms) {
       if (rectsOverlap(player, p)) {
         if (player.vx > 0) {
           player.x = p.x - player.w;
@@ -977,7 +1064,7 @@
     player.grounded = false;
     player.y += player.vy * dt;
 
-    for (const p of phase.platforms) {
+    for (const p of platforms) {
       if (rectsOverlap(player, p)) {
         if (player.vy > 0) {
           player.y = p.y - player.h;
@@ -1124,7 +1211,7 @@
           winBadgeEl.textContent = phase.winBadge;
           winTitleEl.textContent = phase.winTitle;
           winDescEl.textContent = phase.winDesc;
-          nextPhaseBtn.textContent = currentPhase < 12 ? "Next Phase →" : "Back to P1";
+          nextPhaseBtn.textContent = currentPhase < 13 ? "Next Phase →" : "Back to P1";
           finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
           finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
           finalJumpsEl.textContent = `${jumps}`;
@@ -1188,7 +1275,7 @@
         winBadgeEl.textContent = phase.winBadge;
         winTitleEl.textContent = phase.winTitle;
         winDescEl.textContent = phase.winDesc;
-        nextPhaseBtn.textContent = currentPhase < 12 ? "Next Phase →" : "Back to P1";
+        nextPhaseBtn.textContent = currentPhase < 13 ? "Next Phase →" : "Back to P1";
         finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
         finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
         finalJumpsEl.textContent = `${jumps}`;
@@ -1293,14 +1380,14 @@
   }
 
   function drawPlatforms() {
-    for (const p of phase.platforms) {
-      ctx.fillStyle = "#18263b";
+    for (const p of platforms) {
+      ctx.fillStyle = p.moving ? "#29201a" : "#18263b";
       ctx.fillRect(p.x, p.y, p.w, p.h);
 
-      ctx.fillStyle = "#38d9f5";
+      ctx.fillStyle = p.moving ? "#ffb84d" : "#38d9f5";
       ctx.fillRect(p.x, p.y, p.w, 3);
 
-      ctx.strokeStyle = "#2b4263";
+      ctx.strokeStyle = p.moving ? "#c2410c" : "#2b4263";
       ctx.lineWidth = 1;
       ctx.strokeRect(p.x + 0.5, p.y + 0.5, p.w - 1, p.h - 1);
 
