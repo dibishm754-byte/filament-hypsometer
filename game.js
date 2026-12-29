@@ -19,6 +19,7 @@
   const phase8Btn = document.getElementById("phase8Btn");
   const phase9Btn = document.getElementById("phase9Btn");
   const phase10Btn = document.getElementById("phase10Btn");
+  const phase11Btn = document.getElementById("phase11Btn");
   const sparkCountEl = document.getElementById("sparkCount");
   const timerEl = document.getElementById("timer");
   const resetBtn = document.getElementById("resetBtn");
@@ -405,6 +406,47 @@
         { text: "Red = Overheated! Time your jumps", x: 460, y: 308 },
       ],
     },
+    11: {
+      levelBadge: "LEVEL 2",
+      levelTitle: "The Bounce Laboratory",
+      subtitle: "Phase 11 · Activate Two Hypsometer Mechanisms",
+      spawn: { x: 60, y: 412 },
+      platforms: [
+        { x: 0, y: 460, w: 300, h: 80, label: "CONTROL BAY" },
+        { x: 350, y: 380, w: 170, h: 24, label: "MECH A DECK" },
+        { x: 140, y: 270, w: 150, h: 22, label: "MECH B DECK" },
+        { x: 580, y: 310, w: 150, h: 24, label: "BRIDGE" },
+        { x: 770, y: 185, w: 190, h: 355, label: "DUAL SUMMIT" },
+      ],
+      beacon: { x: 870, y: 122, r: 24 },
+      sparks: [
+        { x: 215, y: 225 },
+        { x: 435, y: 335 },
+        { x: 540, y: 260 },
+        { x: 655, y: 265 },
+        { x: 805, y: 142 },
+      ],
+      powerCell: null,
+      switchObj: null,
+      conduit: [],
+      tubes: [],
+      bumpers: [
+        { x: 260, y: 448, r: 26, angle: -0.62, launchVx: 240, launchVy: -620, cooldown: 0, hitAnim: 0 },
+        { x: 695, y: 298, r: 26, angle: -0.58, launchVx: 260, launchVy: -620, cooldown: 0, hitAnim: 0 },
+      ],
+      bumperWalls: [],
+      anodes: [],
+      mechanisms: [
+        { id: "H1", x: 435, y: 380, active: false },
+        { id: "H2", x: 215, y: 270, active: false },
+      ],
+      winBadge: "PHASE 11 COMPLETE",
+      winTitle: "Dual Hypsometers Online!",
+      winDesc: "You activated both hypsometer mechanisms to power the Bounce Lab summit.",
+      hints: [
+        { text: "Activate H1 & H2 (E)", x: 435, y: 315 },
+      ],
+    },
   };
 
   // State
@@ -424,6 +466,7 @@
   let bumpers = [];
   let bumperWalls = [];
   let anodes = [];
+  let mechanisms = [];
   let usedBumper = false;
   let wallBounces = 0;
   let energyBall = null;
@@ -448,6 +491,7 @@
     phase8Btn.classList.toggle("active", num === 8);
     phase9Btn.classList.toggle("active", num === 9);
     phase10Btn.classList.toggle("active", num === 10);
+    phase11Btn.classList.toggle("active", num === 11);
     levelBadgeEl.textContent = phase.levelBadge || "LEVEL 1";
     levelTitleEl.textContent = phase.levelTitle || "The Beginner Laboratory";
     phaseSubtitleEl.textContent = phase.subtitle;
@@ -487,6 +531,7 @@
     bumpers = (phase.bumpers || []).map((b) => ({ ...b, cooldown: 0, hitAnim: 0 }));
     bumperWalls = (phase.bumperWalls || []).map((w) => ({ ...w, cooldown: 0, hitAnim: 0 }));
     anodes = (phase.anodes || []).map((a) => ({ ...a, heat: 0, hot: false, warn: false }));
+    mechanisms = (phase.mechanisms || []).map((m) => ({ ...m, active: false }));
     energyBall = phase.energyBall ? { ...phase.energyBall } : null;
     targetHit = false;
     usedBumper = false;
@@ -557,11 +602,17 @@
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Reach the Apex Bay</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Filament Beacon</span></div>
       `;
-    } else {
+    } else if (currentPhase === 10) {
       objectivesEl.innerHTML = `
         <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Avoid Overheated Red Anodes</span></div>
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Reach the Safe Zone</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Filament Beacon</span></div>
+      `;
+    } else {
+      objectivesEl.innerHTML = `
+        <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Activate Mechanism H1 (<kbd>E</kbd>)</span></div>
+        <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Activate Mechanism H2 (<kbd>E</kbd>)</span></div>
+        <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Reach the Lit Beacon</span></div>
       `;
     }
   }
@@ -645,9 +696,15 @@
       o1.classList.toggle("done", player.y + player.h <= 275);
       o2.classList.toggle("done", player.y + player.h <= 155 && player.x >= 780);
       o3.classList.toggle("done", won);
-    } else {
+    } else if (currentPhase === 10) {
       o1.classList.toggle("done", player.x >= 570);
       o2.classList.toggle("done", player.x >= 795 && player.y + player.h <= 225);
+      o3.classList.toggle("done", won);
+    } else {
+      const m1 = mechanisms[0];
+      const m2 = mechanisms[1];
+      o1.classList.toggle("done", !!(m1 && m1.active));
+      o2.classList.toggle("done", !!(m2 && m2.active));
       o3.classList.toggle("done", won);
     }
   }
@@ -687,6 +744,25 @@
         16
       );
       return;
+    }
+
+    for (const m of mechanisms) {
+      if (m.active) continue;
+      const dx = player.x + player.w / 2 - m.x;
+      const dy = player.y + player.h - m.y;
+      if (Math.hypot(dx, dy) < 52) {
+        m.active = true;
+        spawnBurst(m.x, m.y - 24, "#4ade80", 18);
+        const allOn = mechanisms.every((x) => x.active);
+        if (allOn) {
+          filamentActive = true;
+          flashMessage("Both Hypsometers Active!");
+          spawnBurst(phase.beacon.x, phase.beacon.y, "#ffb84d", 24);
+        } else {
+          flashMessage(`Mechanism ${m.id} Activated!`);
+        }
+        return;
+      }
     }
 
     if (!phase.switchObj || filamentActive) return;
@@ -741,8 +817,9 @@
   phase8Btn.addEventListener("click", () => loadPhase(8));
   phase9Btn.addEventListener("click", () => loadPhase(9));
   phase10Btn.addEventListener("click", () => loadPhase(10));
+  phase11Btn.addEventListener("click", () => loadPhase(11));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 10) loadPhase(currentPhase + 1);
+    if (currentPhase < 11) loadPhase(currentPhase + 1);
     else loadPhase(1);
   });
 
@@ -988,7 +1065,7 @@
           winBadgeEl.textContent = phase.winBadge;
           winTitleEl.textContent = phase.winTitle;
           winDescEl.textContent = phase.winDesc;
-          nextPhaseBtn.textContent = currentPhase < 10 ? "Next Phase →" : "Back to P1";
+          nextPhaseBtn.textContent = currentPhase < 11 ? "Next Phase →" : "Back to P1";
           finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
           finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
           finalJumpsEl.textContent = `${jumps}`;
@@ -1052,7 +1129,7 @@
         winBadgeEl.textContent = phase.winBadge;
         winTitleEl.textContent = phase.winTitle;
         winDescEl.textContent = phase.winDesc;
-        nextPhaseBtn.textContent = currentPhase < 10 ? "Next Phase →" : "Back to P1";
+        nextPhaseBtn.textContent = currentPhase < 11 ? "Next Phase →" : "Back to P1";
         finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
         finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
         finalJumpsEl.textContent = `${jumps}`;
@@ -1216,6 +1293,35 @@
       ctx.lineWidth = 3;
       ctx.strokeStyle = "#38d9f5";
       ctx.stroke();
+    }
+  }
+
+  function drawMechanisms() {
+    for (const m of mechanisms) {
+      ctx.save();
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = m.active ? "#4ade80" : "#ffb84d";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(m.x - 18, m.y - 40, 36, 40, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = m.active ? "#4ade80" : "#94a3b8";
+      ctx.font = "700 11px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(m.id, m.x, m.y - 16);
+
+      if (!m.active) {
+        const dx = player.x + player.w / 2 - m.x;
+        const dy = player.y + player.h - m.y;
+        if (Math.hypot(dx, dy) < 52) {
+          ctx.fillStyle = "#ffd166";
+          ctx.font = "700 11px system-ui, sans-serif";
+          ctx.fillText("E: Activate", m.x, m.y - 50);
+        }
+      }
+      ctx.restore();
     }
   }
 
@@ -1635,6 +1741,7 @@
     drawConduit(timeSec);
     drawTubes(timeSec);
     drawPlatforms();
+    drawMechanisms();
     drawAnodes();
     drawBumperWalls();
     drawBumpers();
