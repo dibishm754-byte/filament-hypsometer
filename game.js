@@ -33,6 +33,7 @@
   const phase22Btn = document.getElementById("phase22Btn");
   const phase23Btn = document.getElementById("phase23Btn");
   const phase24Btn = document.getElementById("phase24Btn");
+  const phase25Btn = document.getElementById("phase25Btn");
   const sparkCountEl = document.getElementById("sparkCount");
   const timerEl = document.getElementById("timer");
   const resetBtn = document.getElementById("resetBtn");
@@ -1007,6 +1008,52 @@
         { text: "Activate CORE (E) → Final Beacon!", x: 745, y: 78 },
       ],
     },
+    25: {
+      levelBadge: "FINAL BOSS",
+      levelTitle: "Central Laboratory Machine",
+      subtitle: "Phase 25 · Restore the Machine & Escape",
+      spawn: { x: 40, y: 412 },
+      platforms: [
+        { x: 0, y: 460, w: 220, h: 80, label: "REACTOR BASE (0m)" },
+        { x: 265, y: 390, w: 145, h: 22, label: "COIL DECK" },
+        { x: 85, y: 265, w: 140, h: 22, label: "WEST NODE" },
+        { x: 465, y: 295, w: 160, h: 22, label: "SHUTTLE", moving: true, axis: "y", range: 30, speed: 1.35, phase: 0.2 },
+        { x: 685, y: 145, w: 275, h: 395, label: "ESCAPE BAY (110m)" },
+      ],
+      beacon: { x: 880, y: 84, r: 26 },
+      sparks: [
+        { x: 155, y: 222 },
+        { x: 337, y: 345 },
+        { x: 545, y: 235 },
+        { x: 645, y: 160 },
+        { x: 795, y: 105 },
+      ],
+      powerCell: null,
+      switchObj: null,
+      conduit: [],
+      tubes: [
+        { id: 1, x: 620, y: 80, w: 54, h: 215, valveX: 548, valveY: 295, active: false, lift: 880 },
+      ],
+      bumpers: [
+        { x: 185, y: 448, r: 24, angle: -0.62, launchVx: 235, launchVy: -615, cooldown: 0, hitAnim: 0 },
+      ],
+      bumperWalls: [],
+      anodes: [
+        { x: 385, y: 354, w: 24, h: 36, offset: 0.3 },
+        { x: 815, y: 109, w: 24, h: 36, offset: 1.6 },
+      ],
+      mechanisms: [
+        { id: "COIL", x: 325, y: 390, active: false },
+        { id: "VALV", x: 155, y: 265, active: false },
+        { id: "CORE", x: 750, y: 145, active: false },
+      ],
+      winBadge: "ESCAPED!",
+      winTitle: "Central Machine Restored!",
+      winDesc: "You defeated the Final Boss Puzzle, restored the Central Laboratory Machine, and escaped!",
+      hints: [
+        { text: "Restore COIL, VALV & CORE (E)!", x: 460, y: 205 },
+      ],
+    },
   };
 
   // State
@@ -1066,6 +1113,7 @@
     phase22Btn.classList.toggle("active", num === 22);
     phase23Btn.classList.toggle("active", num === 23);
     phase24Btn.classList.toggle("active", num === 24);
+    phase25Btn.classList.toggle("active", num === 25);
     levelBadgeEl.textContent = phase.levelBadge || "LEVEL 1";
     levelTitleEl.textContent = phase.levelTitle || "The Beginner Laboratory";
     phaseSubtitleEl.textContent = phase.subtitle;
@@ -1270,12 +1318,18 @@
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Pressurize Tube (<kbd>E</kbd>)</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Lit Beacon</span></div>
       `;
-    } else {
-      const coreOn = mechanisms[0] && mechanisms[0].active;
+    } else if (currentPhase === 24) {
       objectivesEl.innerHTML = `
         <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Pressurize Tube (<kbd>E</kbd>)</span></div>
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Activate Final CORE (<kbd>E</kbd>)</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Complete the Game!</span></div>
+      `;
+    } else {
+      const doneCount = mechanisms.filter((m) => m.active).length;
+      objectivesEl.innerHTML = `
+        <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Restore Subsystems (${doneCount}/3)</span></div>
+        <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Pressurize Tube (<kbd>E</kbd>)</span></div>
+        <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Escape at the Beacon!</span></div>
       `;
     }
   }
@@ -1425,10 +1479,15 @@
       o1.classList.toggle("done", doneCount >= 3);
       o2.classList.toggle("done", pressurizedAnyTube);
       o3.classList.toggle("done", won);
-    } else {
+    } else if (currentPhase === 24) {
       const coreOn = !!(mechanisms[0] && mechanisms[0].active);
       o1.classList.toggle("done", pressurizedAnyTube);
       o2.classList.toggle("done", coreOn);
+      o3.classList.toggle("done", won);
+    } else {
+      const doneCount = mechanisms.filter((m) => m.active).length;
+      o1.classList.toggle("done", doneCount >= 3);
+      o2.classList.toggle("done", pressurizedAnyTube);
       o3.classList.toggle("done", won);
     }
   }
@@ -1555,8 +1614,9 @@
   phase22Btn.addEventListener("click", () => loadPhase(22));
   phase23Btn.addEventListener("click", () => loadPhase(23));
   phase24Btn.addEventListener("click", () => loadPhase(24));
+  phase25Btn.addEventListener("click", () => loadPhase(25));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 24) loadPhase(currentPhase + 1);
+    if (currentPhase < 25) loadPhase(currentPhase + 1);
     else loadPhase(1);
   });
 
@@ -1831,7 +1891,7 @@
           winBadgeEl.textContent = phase.winBadge;
           winTitleEl.textContent = phase.winTitle;
           winDescEl.textContent = phase.winDesc;
-          nextPhaseBtn.textContent = currentPhase < 24 ? "Next Phase →" : "Back to P1";
+          nextPhaseBtn.textContent = currentPhase < 25 ? "Next Phase →" : "Back to P1";
           finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
           finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
           finalJumpsEl.textContent = `${jumps}`;
@@ -1895,7 +1955,7 @@
         winBadgeEl.textContent = phase.winBadge;
         winTitleEl.textContent = phase.winTitle;
         winDescEl.textContent = phase.winDesc;
-        nextPhaseBtn.textContent = currentPhase < 24 ? "Next Phase →" : "Back to P1";
+        nextPhaseBtn.textContent = currentPhase < 25 ? "Next Phase →" : "Back to P1";
         finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
         finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
         finalJumpsEl.textContent = `${jumps}`;
@@ -2449,7 +2509,7 @@
   }
 
   function drawElevationGauge() {
-    if (currentPhase !== 4 && currentPhase !== 6 && currentPhase !== 12 && currentPhase !== 16 && currentPhase !== 18 && currentPhase !== 23 && currentPhase !== 24) return;
+    if (currentPhase !== 4 && currentPhase !== 6 && currentPhase !== 12 && currentPhase !== 16 && currentPhase !== 18 && currentPhase !== 23 && currentPhase !== 24 && currentPhase !== 25) return;
     const alt = Math.max(0, Math.round((460 - (player.y + player.h)) * 0.35));
     const kPa = (101.3 - alt * 0.012).toFixed(1);
 
