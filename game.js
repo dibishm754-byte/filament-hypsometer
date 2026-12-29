@@ -17,6 +17,7 @@
   const phase6Btn = document.getElementById("phase6Btn");
   const phase7Btn = document.getElementById("phase7Btn");
   const phase8Btn = document.getElementById("phase8Btn");
+  const phase9Btn = document.getElementById("phase9Btn");
   const sparkCountEl = document.getElementById("sparkCount");
   const timerEl = document.getElementById("timer");
   const resetBtn = document.getElementById("resetBtn");
@@ -327,6 +328,42 @@
         { text: "Bumper Launches Ball ↑", x: 410, y: 396 },
       ],
     },
+    9: {
+      levelBadge: "LEVEL 2",
+      levelTitle: "The Bounce Laboratory",
+      subtitle: "Phase 9 · Cross Multiple Vertical Platforms",
+      spawn: { x: 55, y: 412 },
+      platforms: [
+        { x: 0, y: 460, w: 180, h: 80, label: "BASE" },
+        { x: 225, y: 400, w: 95, h: 20, label: "TIER 1" },
+        { x: 365, y: 335, w: 95, h: 20, label: "TIER 2" },
+        { x: 505, y: 270, w: 95, h: 20, label: "TIER 3" },
+        { x: 645, y: 205, w: 95, h: 20, label: "TIER 4" },
+        { x: 785, y: 150, w: 175, h: 390, label: "APEX BAY" },
+      ],
+      beacon: { x: 875, y: 86, r: 24 },
+      sparks: [
+        { x: 272, y: 358 },
+        { x: 412, y: 293 },
+        { x: 552, y: 228 },
+        { x: 692, y: 163 },
+        { x: 820, y: 108 },
+      ],
+      powerCell: null,
+      switchObj: null,
+      conduit: [],
+      tubes: [],
+      bumpers: [
+        { x: 145, y: 448, r: 24, angle: -0.58, launchVx: 240, launchVy: -520, cooldown: 0, hitAnim: 0 },
+      ],
+      bumperWalls: [],
+      winBadge: "PHASE 9 COMPLETE",
+      winTitle: "Apex Reached!",
+      winDesc: "You crossed all vertical platforms to reach the Apex Bay.",
+      hints: [
+        { text: "Climb Tier 1 → Tier 4", x: 412, y: 245 },
+      ],
+    },
   };
 
   // State
@@ -367,6 +404,7 @@
     phase6Btn.classList.toggle("active", num === 6);
     phase7Btn.classList.toggle("active", num === 7);
     phase8Btn.classList.toggle("active", num === 8);
+    phase9Btn.classList.toggle("active", num === 9);
     levelBadgeEl.textContent = phase.levelBadge || "LEVEL 1";
     levelTitleEl.textContent = phase.levelTitle || "The Beginner Laboratory";
     phaseSubtitleEl.textContent = phase.subtitle;
@@ -400,7 +438,7 @@
     movedRight = false;
     didJump = false;
     hasCell = false;
-    filamentActive = currentPhase === 1 || currentPhase === 3 || currentPhase === 5 || currentPhase === 7 || currentPhase === 8;
+    filamentActive = currentPhase === 1 || currentPhase === 3 || currentPhase === 5 || currentPhase === 7 || currentPhase === 8 || currentPhase === 9;
     filamentGlow = filamentActive ? 1 : 0;
     tubes = (phase.tubes || []).map((t) => ({ ...t, active: false }));
     bumpers = (phase.bumpers || []).map((b) => ({ ...b, cooldown: 0, hitAnim: 0 }));
@@ -463,11 +501,17 @@
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Reach the Wall Summit</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Filament Beacon</span></div>
       `;
-    } else {
+    } else if (currentPhase === 8) {
       objectivesEl.innerHTML = `
         <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Strike the Energy Ball</span></div>
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Bounce it into the Target Ring</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Complete Phase 8</span></div>
+      `;
+    } else {
+      objectivesEl.innerHTML = `
+        <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Climb the Vertical Tiers</span></div>
+        <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Reach the Apex Bay</span></div>
+        <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Filament Beacon</span></div>
       `;
     }
   }
@@ -543,9 +587,13 @@
       o1.classList.toggle("done", wallBounces >= 2);
       o2.classList.toggle("done", player.y + player.h <= 175 && player.x >= 635);
       o3.classList.toggle("done", won);
-    } else {
+    } else if (currentPhase === 8) {
       o1.classList.toggle("done", !!energyBall && (Math.abs(energyBall.vx) > 20 || targetHit));
       o2.classList.toggle("done", targetHit);
+      o3.classList.toggle("done", won);
+    } else {
+      o1.classList.toggle("done", player.y + player.h <= 275);
+      o2.classList.toggle("done", player.y + player.h <= 155 && player.x >= 780);
       o3.classList.toggle("done", won);
     }
   }
@@ -637,8 +685,9 @@
   phase6Btn.addEventListener("click", () => loadPhase(6));
   phase7Btn.addEventListener("click", () => loadPhase(7));
   phase8Btn.addEventListener("click", () => loadPhase(8));
+  phase9Btn.addEventListener("click", () => loadPhase(9));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 8) loadPhase(currentPhase + 1);
+    if (currentPhase < 9) loadPhase(currentPhase + 1);
     else loadPhase(1);
   });
 
@@ -884,7 +933,7 @@
           winBadgeEl.textContent = phase.winBadge;
           winTitleEl.textContent = phase.winTitle;
           winDescEl.textContent = phase.winDesc;
-          nextPhaseBtn.textContent = currentPhase < 8 ? "Next Phase →" : "Back to P1";
+          nextPhaseBtn.textContent = currentPhase < 9 ? "Next Phase →" : "Back to P1";
           finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
           finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
           finalJumpsEl.textContent = `${jumps}`;
@@ -933,7 +982,7 @@
         winBadgeEl.textContent = phase.winBadge;
         winTitleEl.textContent = phase.winTitle;
         winDescEl.textContent = phase.winDesc;
-        nextPhaseBtn.textContent = currentPhase < 8 ? "Next Phase →" : "Back to P1";
+        nextPhaseBtn.textContent = currentPhase < 9 ? "Next Phase →" : "Back to P1";
         finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
         finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
         finalJumpsEl.textContent = `${jumps}`;
