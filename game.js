@@ -25,6 +25,7 @@
   const phase14Btn = document.getElementById("phase14Btn");
   const phase15Btn = document.getElementById("phase15Btn");
   const phase16Btn = document.getElementById("phase16Btn");
+  const phase17Btn = document.getElementById("phase17Btn");
   const sparkCountEl = document.getElementById("sparkCount");
   const timerEl = document.getElementById("timer");
   const resetBtn = document.getElementById("resetBtn");
@@ -661,6 +662,46 @@
         { text: "Activate E1, E2 & E3 (E)!", x: 460, y: 215 },
       ],
     },
+    17: {
+      levelBadge: "LEVEL 3",
+      levelTitle: "The Overheating Laboratory",
+      subtitle: "Phase 17 · Multiple Boiling Barometric Tubes",
+      spawn: { x: 45, y: 412 },
+      platforms: [
+        { x: 0, y: 460, w: 260, h: 80, label: "BOILER BASE" },
+        { x: 290, y: 340, w: 185, h: 24, label: "DECK 2" },
+        { x: 515, y: 235, w: 185, h: 24, label: "DECK 3" },
+        { x: 745, y: 145, w: 215, h: 395, label: "STEAM SUMMIT" },
+      ],
+      beacon: { x: 870, y: 84, r: 24 },
+      sparks: [
+        { x: 225, y: 365 },
+        { x: 445, y: 260 },
+        { x: 675, y: 160 },
+        { x: 790, y: 105 },
+        { x: 870, y: 105 },
+      ],
+      powerCell: null,
+      switchObj: null,
+      conduit: [],
+      tubes: [
+        { id: 1, x: 198, y: 270, w: 52, h: 190, valveX: 142, valveY: 460, active: false, lift: 790 },
+        { id: 2, x: 420, y: 170, w: 52, h: 170, valveX: 350, valveY: 340, active: false, lift: 810 },
+        { id: 3, x: 648, y: 90, w: 52, h: 145, valveX: 575, valveY: 235, active: false, lift: 830 },
+      ],
+      bumpers: [],
+      bumperWalls: [],
+      anodes: [
+        { x: 385, y: 304, w: 24, h: 36, offset: 0.9 },
+      ],
+      mechanisms: [],
+      winBadge: "PHASE 17 COMPLETE",
+      winTitle: "Boilers Controlled!",
+      winDesc: "You managed all three boiling barometric tubes to reach the Steam Summit.",
+      hints: [
+        { text: "Pressurize Tubes 1 → 2 → 3 (E)", x: 350, y: 280 },
+      ],
+    },
   };
 
   // State
@@ -712,6 +753,7 @@
     phase14Btn.classList.toggle("active", num === 14);
     phase15Btn.classList.toggle("active", num === 15);
     phase16Btn.classList.toggle("active", num === 16);
+    phase17Btn.classList.toggle("active", num === 17);
     levelBadgeEl.textContent = phase.levelBadge || "LEVEL 1";
     levelTitleEl.textContent = phase.levelTitle || "The Beginner Laboratory";
     phaseSubtitleEl.textContent = phase.subtitle;
@@ -745,7 +787,7 @@
     movedRight = false;
     didJump = false;
     hasCell = false;
-    filamentActive = currentPhase === 1 || currentPhase === 3 || currentPhase === 5 || currentPhase === 7 || currentPhase === 8 || currentPhase === 9 || currentPhase === 10 || currentPhase === 13 || currentPhase === 14 || currentPhase === 15;
+    filamentActive = currentPhase === 1 || currentPhase === 3 || currentPhase === 5 || currentPhase === 7 || currentPhase === 8 || currentPhase === 9 || currentPhase === 10 || currentPhase === 13 || currentPhase === 14 || currentPhase === 15 || currentPhase === 17;
     filamentGlow = filamentActive ? 1 : 0;
     platforms = phase.platforms.map((p) => ({
       ...p,
@@ -865,11 +907,18 @@
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Reach the High Summit</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Filament Beacon</span></div>
       `;
-    } else {
+    } else if (currentPhase === 16) {
       objectivesEl.innerHTML = `
         <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Activate E1 &amp; E2 (<kbd>E</kbd>)</span></div>
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Activate E3 at Summit (<kbd>E</kbd>)</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Lit Beacon</span></div>
+      `;
+    } else {
+      const activeCount = tubes.filter((t) => t.active).length;
+      objectivesEl.innerHTML = `
+        <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Pressurize Tubes (${activeCount}/3)</span></div>
+        <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Reach the Steam Summit</span></div>
+        <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Filament Beacon</span></div>
       `;
     }
   }
@@ -980,12 +1029,17 @@
       o1.classList.toggle("done", wallBounces >= 2);
       o2.classList.toggle("done", player.x >= 655 && player.y + player.h <= 165);
       o3.classList.toggle("done", won);
-    } else {
+    } else if (currentPhase === 16) {
       const m1 = mechanisms[0];
       const m2 = mechanisms[1];
       const m3 = mechanisms[2];
       o1.classList.toggle("done", !!(m1 && m1.active && m2 && m2.active));
       o2.classList.toggle("done", !!(m3 && m3.active));
+      o3.classList.toggle("done", won);
+    } else {
+      const activeCount = tubes.filter((t) => t.active).length;
+      o1.classList.toggle("done", activeCount >= 3);
+      o2.classList.toggle("done", player.x >= 740 && player.y + player.h <= 155);
       o3.classList.toggle("done", won);
     }
   }
@@ -1104,8 +1158,9 @@
   phase14Btn.addEventListener("click", () => loadPhase(14));
   phase15Btn.addEventListener("click", () => loadPhase(15));
   phase16Btn.addEventListener("click", () => loadPhase(16));
+  phase17Btn.addEventListener("click", () => loadPhase(17));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 16) loadPhase(currentPhase + 1);
+    if (currentPhase < 17) loadPhase(currentPhase + 1);
     else loadPhase(1);
   });
 
@@ -1380,7 +1435,7 @@
           winBadgeEl.textContent = phase.winBadge;
           winTitleEl.textContent = phase.winTitle;
           winDescEl.textContent = phase.winDesc;
-          nextPhaseBtn.textContent = currentPhase < 16 ? "Next Phase →" : "Back to P1";
+          nextPhaseBtn.textContent = currentPhase < 17 ? "Next Phase →" : "Back to P1";
           finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
           finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
           finalJumpsEl.textContent = `${jumps}`;
@@ -1444,7 +1499,7 @@
         winBadgeEl.textContent = phase.winBadge;
         winTitleEl.textContent = phase.winTitle;
         winDescEl.textContent = phase.winDesc;
-        nextPhaseBtn.textContent = currentPhase < 16 ? "Next Phase →" : "Back to P1";
+        nextPhaseBtn.textContent = currentPhase < 17 ? "Next Phase →" : "Back to P1";
         finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
         finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
         finalJumpsEl.textContent = `${jumps}`;
