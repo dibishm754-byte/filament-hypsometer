@@ -32,6 +32,7 @@
   const phase21Btn = document.getElementById("phase21Btn");
   const phase22Btn = document.getElementById("phase22Btn");
   const phase23Btn = document.getElementById("phase23Btn");
+  const phase24Btn = document.getElementById("phase24Btn");
   const sparkCountEl = document.getElementById("sparkCount");
   const timerEl = document.getElementById("timer");
   const resetBtn = document.getElementById("resetBtn");
@@ -963,6 +964,49 @@
         { text: "Activate M1, M2 & M3 (E)!", x: 460, y: 210 },
       ],
     },
+    24: {
+      levelBadge: "LEVEL 4",
+      levelTitle: "The Master Hypsometer",
+      subtitle: "Phase 24 · The Final Hypsometer Mechanism",
+      spawn: { x: 45, y: 412 },
+      platforms: [
+        { x: 0, y: 460, w: 220, h: 80, label: "ORIGIN (0m)" },
+        { x: 265, y: 390, w: 145, h: 22, label: "SHUTTLE A", moving: true, axis: "x", range: 45, speed: 1.4, phase: 0 },
+        { x: 470, y: 310, w: 155, h: 22, label: "VALVE DECK" },
+        { x: 685, y: 150, w: 275, h: 390, label: "MASTER CORE (108m)" },
+      ],
+      beacon: { x: 875, y: 88, r: 26 },
+      sparks: [
+        { x: 335, y: 340 },
+        { x: 545, y: 260 },
+        { x: 645, y: 165 },
+        { x: 760, y: 108 },
+        { x: 825, y: 108 },
+      ],
+      powerCell: null,
+      switchObj: null,
+      conduit: [],
+      tubes: [
+        { id: 1, x: 618, y: 85, w: 54, h: 225, valveX: 545, valveY: 310, active: false, lift: 860 },
+      ],
+      bumpers: [
+        { x: 185, y: 448, r: 24, angle: -0.62, launchVx: 250, launchVy: -550, cooldown: 0, hitAnim: 0 },
+      ],
+      bumperWalls: [],
+      anodes: [
+        { x: 495, y: 274, w: 24, h: 36, offset: 0.4 },
+        { x: 795, y: 114, w: 24, h: 36, offset: 1.8 },
+      ],
+      mechanisms: [
+        { id: "CORE", x: 745, y: 150, active: false },
+      ],
+      winBadge: "GAME COMPLETE",
+      winTitle: "Master Hypsometer Activated!",
+      winDesc: "Congratulations! You completed all 4 levels and 24 phases of Filament Hypsometer!",
+      hints: [
+        { text: "Activate CORE (E) → Final Beacon!", x: 745, y: 78 },
+      ],
+    },
   };
 
   // State
@@ -1021,6 +1065,7 @@
     phase21Btn.classList.toggle("active", num === 21);
     phase22Btn.classList.toggle("active", num === 22);
     phase23Btn.classList.toggle("active", num === 23);
+    phase24Btn.classList.toggle("active", num === 24);
     levelBadgeEl.textContent = phase.levelBadge || "LEVEL 1";
     levelTitleEl.textContent = phase.levelTitle || "The Beginner Laboratory";
     phaseSubtitleEl.textContent = phase.subtitle;
@@ -1218,12 +1263,19 @@
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Reach the Shaft Summit</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Filament Beacon</span></div>
       `;
-    } else {
+    } else if (currentPhase === 23) {
       const doneCount = mechanisms.filter((m) => m.active).length;
       objectivesEl.innerHTML = `
         <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Measure Stages (${doneCount}/3)</span></div>
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Pressurize Tube (<kbd>E</kbd>)</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Lit Beacon</span></div>
+      `;
+    } else {
+      const coreOn = mechanisms[0] && mechanisms[0].active;
+      objectivesEl.innerHTML = `
+        <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Pressurize Tube (<kbd>E</kbd>)</span></div>
+        <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Activate Final CORE (<kbd>E</kbd>)</span></div>
+        <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Complete the Game!</span></div>
       `;
     }
   }
@@ -1368,10 +1420,15 @@
       o1.classList.toggle("done", wallBounces >= 3);
       o2.classList.toggle("done", player.x >= 635 && player.y + player.h <= 130);
       o3.classList.toggle("done", won);
-    } else {
+    } else if (currentPhase === 23) {
       const doneCount = mechanisms.filter((m) => m.active).length;
       o1.classList.toggle("done", doneCount >= 3);
       o2.classList.toggle("done", pressurizedAnyTube);
+      o3.classList.toggle("done", won);
+    } else {
+      const coreOn = !!(mechanisms[0] && mechanisms[0].active);
+      o1.classList.toggle("done", pressurizedAnyTube);
+      o2.classList.toggle("done", coreOn);
       o3.classList.toggle("done", won);
     }
   }
@@ -1497,8 +1554,9 @@
   phase21Btn.addEventListener("click", () => loadPhase(21));
   phase22Btn.addEventListener("click", () => loadPhase(22));
   phase23Btn.addEventListener("click", () => loadPhase(23));
+  phase24Btn.addEventListener("click", () => loadPhase(24));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 23) loadPhase(currentPhase + 1);
+    if (currentPhase < 24) loadPhase(currentPhase + 1);
     else loadPhase(1);
   });
 
@@ -1773,7 +1831,7 @@
           winBadgeEl.textContent = phase.winBadge;
           winTitleEl.textContent = phase.winTitle;
           winDescEl.textContent = phase.winDesc;
-          nextPhaseBtn.textContent = currentPhase < 23 ? "Next Phase →" : "Back to P1";
+          nextPhaseBtn.textContent = currentPhase < 24 ? "Next Phase →" : "Back to P1";
           finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
           finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
           finalJumpsEl.textContent = `${jumps}`;
@@ -1837,7 +1895,7 @@
         winBadgeEl.textContent = phase.winBadge;
         winTitleEl.textContent = phase.winTitle;
         winDescEl.textContent = phase.winDesc;
-        nextPhaseBtn.textContent = currentPhase < 23 ? "Next Phase →" : "Back to P1";
+        nextPhaseBtn.textContent = currentPhase < 24 ? "Next Phase →" : "Back to P1";
         finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
         finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
         finalJumpsEl.textContent = `${jumps}`;
@@ -2391,7 +2449,7 @@
   }
 
   function drawElevationGauge() {
-    if (currentPhase !== 4 && currentPhase !== 6 && currentPhase !== 12 && currentPhase !== 16 && currentPhase !== 18 && currentPhase !== 23) return;
+    if (currentPhase !== 4 && currentPhase !== 6 && currentPhase !== 12 && currentPhase !== 16 && currentPhase !== 18 && currentPhase !== 23 && currentPhase !== 24) return;
     const alt = Math.max(0, Math.round((460 - (player.y + player.h)) * 0.35));
     const kPa = (101.3 - alt * 0.012).toFixed(1);
 
