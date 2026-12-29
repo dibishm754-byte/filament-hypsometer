@@ -20,6 +20,7 @@
   const phase9Btn = document.getElementById("phase9Btn");
   const phase10Btn = document.getElementById("phase10Btn");
   const phase11Btn = document.getElementById("phase11Btn");
+  const phase12Btn = document.getElementById("phase12Btn");
   const sparkCountEl = document.getElementById("sparkCount");
   const timerEl = document.getElementById("timer");
   const resetBtn = document.getElementById("resetBtn");
@@ -447,6 +448,51 @@
         { text: "Activate H1 & H2 (E)", x: 435, y: 315 },
       ],
     },
+    12: {
+      levelBadge: "LEVEL 2",
+      levelTitle: "The Bounce Laboratory",
+      subtitle: "Phase 12 · Multi-Platform Elevation Puzzle",
+      spawn: { x: 50, y: 412 },
+      platforms: [
+        { x: 0, y: 460, w: 220, h: 80, label: "START (0m)" },
+        { x: 270, y: 385, w: 150, h: 22, label: "LOWER DECK" },
+        { x: 95, y: 275, w: 135, h: 22, label: "WEST NODE" },
+        { x: 485, y: 305, w: 170, h: 24, label: "VALVE BRIDGE" },
+        { x: 705, y: 155, w: 255, h: 385, label: "SUMMIT (107m)" },
+      ],
+      beacon: { x: 865, y: 92, r: 24 },
+      sparks: [
+        { x: 160, y: 232 },
+        { x: 345, y: 340 },
+        { x: 570, y: 260 },
+        { x: 645, y: 175 },
+        { x: 785, y: 112 },
+      ],
+      powerCell: null,
+      switchObj: null,
+      conduit: [],
+      tubes: [
+        { id: 1, x: 618, y: 92, w: 56, h: 213, valveX: 545, valveY: 305, active: false, lift: 820 },
+      ],
+      bumpers: [
+        { x: 185, y: 448, r: 24, angle: -0.62, launchVx: 230, launchVy: -590, cooldown: 0, hitAnim: 0 },
+        { x: 390, y: 373, r: 24, angle: -0.6, launchVx: 250, launchVy: -600, cooldown: 0, hitAnim: 0 },
+      ],
+      bumperWalls: [],
+      anodes: [
+        { x: 325, y: 349, w: 24, h: 36, offset: 0.8 },
+      ],
+      mechanisms: [
+        { id: "H1", x: 162, y: 275, active: false },
+        { id: "H2", x: 775, y: 155, active: false },
+      ],
+      winBadge: "LEVEL 2 COMPLETE",
+      winTitle: "Bounce Lab Mastered!",
+      winDesc: "You solved the multi-platform elevation puzzle and completed The Bounce Laboratory.",
+      hints: [
+        { text: "H1 West + H2 Summit → Beacon!", x: 485, y: 220 },
+      ],
+    },
   };
 
   // State
@@ -492,6 +538,7 @@
     phase9Btn.classList.toggle("active", num === 9);
     phase10Btn.classList.toggle("active", num === 10);
     phase11Btn.classList.toggle("active", num === 11);
+    phase12Btn.classList.toggle("active", num === 12);
     levelBadgeEl.textContent = phase.levelBadge || "LEVEL 1";
     levelTitleEl.textContent = phase.levelTitle || "The Beginner Laboratory";
     phaseSubtitleEl.textContent = phase.subtitle;
@@ -608,11 +655,17 @@
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Reach the Safe Zone</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Filament Beacon</span></div>
       `;
-    } else {
+    } else if (currentPhase === 11) {
       objectivesEl.innerHTML = `
         <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Activate Mechanism H1 (<kbd>E</kbd>)</span></div>
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Activate Mechanism H2 (<kbd>E</kbd>)</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Reach the Lit Beacon</span></div>
+      `;
+    } else {
+      objectivesEl.innerHTML = `
+        <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Activate H1 &amp; H2 (<kbd>E</kbd>)</span></div>
+        <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Pressurize the Tube (<kbd>E</kbd>)</span></div>
+        <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Complete Level 2</span></div>
       `;
     }
   }
@@ -700,11 +753,16 @@
       o1.classList.toggle("done", player.x >= 570);
       o2.classList.toggle("done", player.x >= 795 && player.y + player.h <= 225);
       o3.classList.toggle("done", won);
-    } else {
+    } else if (currentPhase === 11) {
       const m1 = mechanisms[0];
       const m2 = mechanisms[1];
       o1.classList.toggle("done", !!(m1 && m1.active));
       o2.classList.toggle("done", !!(m2 && m2.active));
+      o3.classList.toggle("done", won);
+    } else {
+      const allOn = mechanisms.length > 0 && mechanisms.every((m) => m.active);
+      o1.classList.toggle("done", allOn);
+      o2.classList.toggle("done", pressurizedAnyTube);
       o3.classList.toggle("done", won);
     }
   }
@@ -818,8 +876,9 @@
   phase9Btn.addEventListener("click", () => loadPhase(9));
   phase10Btn.addEventListener("click", () => loadPhase(10));
   phase11Btn.addEventListener("click", () => loadPhase(11));
+  phase12Btn.addEventListener("click", () => loadPhase(12));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 11) loadPhase(currentPhase + 1);
+    if (currentPhase < 12) loadPhase(currentPhase + 1);
     else loadPhase(1);
   });
 
@@ -1065,7 +1124,7 @@
           winBadgeEl.textContent = phase.winBadge;
           winTitleEl.textContent = phase.winTitle;
           winDescEl.textContent = phase.winDesc;
-          nextPhaseBtn.textContent = currentPhase < 11 ? "Next Phase →" : "Back to P1";
+          nextPhaseBtn.textContent = currentPhase < 12 ? "Next Phase →" : "Back to P1";
           finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
           finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
           finalJumpsEl.textContent = `${jumps}`;
@@ -1129,7 +1188,7 @@
         winBadgeEl.textContent = phase.winBadge;
         winTitleEl.textContent = phase.winTitle;
         winDescEl.textContent = phase.winDesc;
-        nextPhaseBtn.textContent = currentPhase < 11 ? "Next Phase →" : "Back to P1";
+        nextPhaseBtn.textContent = currentPhase < 12 ? "Next Phase →" : "Back to P1";
         finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
         finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
         finalJumpsEl.textContent = `${jumps}`;
@@ -1683,7 +1742,7 @@
   }
 
   function drawElevationGauge() {
-    if (currentPhase !== 4 && currentPhase !== 6) return;
+    if (currentPhase !== 4 && currentPhase !== 6 && currentPhase !== 12) return;
     const alt = Math.max(0, Math.round((460 - (player.y + player.h)) * 0.35));
     const kPa = (101.3 - alt * 0.012).toFixed(1);
 
