@@ -18,6 +18,7 @@
   const phase7Btn = document.getElementById("phase7Btn");
   const phase8Btn = document.getElementById("phase8Btn");
   const phase9Btn = document.getElementById("phase9Btn");
+  const phase10Btn = document.getElementById("phase10Btn");
   const sparkCountEl = document.getElementById("sparkCount");
   const timerEl = document.getElementById("timer");
   const resetBtn = document.getElementById("resetBtn");
@@ -364,6 +365,46 @@
         { text: "Climb Tier 1 → Tier 4", x: 412, y: 245 },
       ],
     },
+    10: {
+      levelBadge: "LEVEL 2",
+      levelTitle: "The Bounce Laboratory",
+      subtitle: "Phase 10 · Avoid Overheating Glass Anodes",
+      spawn: { x: 55, y: 412 },
+      platforms: [
+        { x: 0, y: 460, w: 300, h: 80, label: "ENTRY DECK" },
+        { x: 350, y: 390, w: 220, h: 24, label: "ANODE BRIDGE" },
+        { x: 625, y: 305, w: 140, h: 24, label: "COOLING PAD" },
+        { x: 800, y: 215, w: 160, h: 325, label: "SAFE ZONE" },
+      ],
+      beacon: { x: 880, y: 152, r: 24 },
+      sparks: [
+        { x: 245, y: 415 },
+        { x: 460, y: 330 },
+        { x: 695, y: 260 },
+        { x: 750, y: 195 },
+        { x: 830, y: 170 },
+      ],
+      powerCell: null,
+      switchObj: null,
+      conduit: [],
+      tubes: [],
+      bumpers: [
+        { x: 545, y: 378, r: 26, angle: -0.58, launchVx: 270, launchVy: -570, cooldown: 0, hitAnim: 0 },
+      ],
+      bumperWalls: [],
+      anodes: [
+        { x: 210, y: 424, w: 26, h: 36, offset: 0 },
+        { x: 420, y: 354, w: 26, h: 36, offset: 1.4 },
+        { x: 495, y: 354, w: 26, h: 36, offset: 2.8 },
+        { x: 685, y: 269, w: 26, h: 36, offset: 0.7 },
+      ],
+      winBadge: "PHASE 10 COMPLETE",
+      winTitle: "Anodes Avoided!",
+      winDesc: "You timed your movement past every overheating glass anode.",
+      hints: [
+        { text: "Red = Overheated! Time your jumps", x: 460, y: 308 },
+      ],
+    },
   };
 
   // State
@@ -382,6 +423,7 @@
   let tubes = [];
   let bumpers = [];
   let bumperWalls = [];
+  let anodes = [];
   let usedBumper = false;
   let wallBounces = 0;
   let energyBall = null;
@@ -405,6 +447,7 @@
     phase7Btn.classList.toggle("active", num === 7);
     phase8Btn.classList.toggle("active", num === 8);
     phase9Btn.classList.toggle("active", num === 9);
+    phase10Btn.classList.toggle("active", num === 10);
     levelBadgeEl.textContent = phase.levelBadge || "LEVEL 1";
     levelTitleEl.textContent = phase.levelTitle || "The Beginner Laboratory";
     phaseSubtitleEl.textContent = phase.subtitle;
@@ -438,11 +481,12 @@
     movedRight = false;
     didJump = false;
     hasCell = false;
-    filamentActive = currentPhase === 1 || currentPhase === 3 || currentPhase === 5 || currentPhase === 7 || currentPhase === 8 || currentPhase === 9;
+    filamentActive = currentPhase === 1 || currentPhase === 3 || currentPhase === 5 || currentPhase === 7 || currentPhase === 8 || currentPhase === 9 || currentPhase === 10;
     filamentGlow = filamentActive ? 1 : 0;
     tubes = (phase.tubes || []).map((t) => ({ ...t, active: false }));
     bumpers = (phase.bumpers || []).map((b) => ({ ...b, cooldown: 0, hitAnim: 0 }));
     bumperWalls = (phase.bumperWalls || []).map((w) => ({ ...w, cooldown: 0, hitAnim: 0 }));
+    anodes = (phase.anodes || []).map((a) => ({ ...a, heat: 0, hot: false, warn: false }));
     energyBall = phase.energyBall ? { ...phase.energyBall } : null;
     targetHit = false;
     usedBumper = false;
@@ -507,10 +551,16 @@
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Bounce it into the Target Ring</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Complete Phase 8</span></div>
       `;
-    } else {
+    } else if (currentPhase === 9) {
       objectivesEl.innerHTML = `
         <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Climb the Vertical Tiers</span></div>
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Reach the Apex Bay</span></div>
+        <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Filament Beacon</span></div>
+      `;
+    } else {
+      objectivesEl.innerHTML = `
+        <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Avoid Overheated Red Anodes</span></div>
+        <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Reach the Safe Zone</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Filament Beacon</span></div>
       `;
     }
@@ -591,9 +641,13 @@
       o1.classList.toggle("done", !!energyBall && (Math.abs(energyBall.vx) > 20 || targetHit));
       o2.classList.toggle("done", targetHit);
       o3.classList.toggle("done", won);
-    } else {
+    } else if (currentPhase === 9) {
       o1.classList.toggle("done", player.y + player.h <= 275);
       o2.classList.toggle("done", player.y + player.h <= 155 && player.x >= 780);
+      o3.classList.toggle("done", won);
+    } else {
+      o1.classList.toggle("done", player.x >= 570);
+      o2.classList.toggle("done", player.x >= 795 && player.y + player.h <= 225);
       o3.classList.toggle("done", won);
     }
   }
@@ -686,8 +740,9 @@
   phase7Btn.addEventListener("click", () => loadPhase(7));
   phase8Btn.addEventListener("click", () => loadPhase(8));
   phase9Btn.addEventListener("click", () => loadPhase(9));
+  phase10Btn.addEventListener("click", () => loadPhase(10));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 9) loadPhase(currentPhase + 1);
+    if (currentPhase < 10) loadPhase(currentPhase + 1);
     else loadPhase(1);
   });
 
@@ -933,12 +988,27 @@
           winBadgeEl.textContent = phase.winBadge;
           winTitleEl.textContent = phase.winTitle;
           winDescEl.textContent = phase.winDesc;
-          nextPhaseBtn.textContent = currentPhase < 9 ? "Next Phase →" : "Back to P1";
+          nextPhaseBtn.textContent = currentPhase < 10 ? "Next Phase →" : "Back to P1";
           finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
           finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
           finalJumpsEl.textContent = `${jumps}`;
           winOverlay.classList.remove("hidden");
         }
+      }
+    }
+
+    // Overheating glass anodes hazard cycle
+    for (const a of anodes) {
+      const cycle = (elapsed * 1.45 + a.offset) % 4.0;
+      a.warn = cycle >= 2.0 && cycle < 2.8;
+      a.hot = cycle >= 2.8;
+      a.heat = a.hot ? 1 : a.warn ? 0.55 : 0;
+
+      if (a.hot && rectsOverlap(player, a)) {
+        flashMessage("Glass Anode Overheated!");
+        spawnBurst(a.x + a.w / 2, a.y + a.h / 2, "#ef4444", 18);
+        respawn();
+        break;
       }
     }
 
@@ -982,7 +1052,7 @@
         winBadgeEl.textContent = phase.winBadge;
         winTitleEl.textContent = phase.winTitle;
         winDescEl.textContent = phase.winDesc;
-        nextPhaseBtn.textContent = currentPhase < 9 ? "Next Phase →" : "Back to P1";
+        nextPhaseBtn.textContent = currentPhase < 10 ? "Next Phase →" : "Back to P1";
         finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
         finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
         finalJumpsEl.textContent = `${jumps}`;
@@ -1146,6 +1216,46 @@
       ctx.lineWidth = 3;
       ctx.strokeStyle = "#38d9f5";
       ctx.stroke();
+    }
+  }
+
+  function drawAnodes() {
+    for (const a of anodes) {
+      ctx.save();
+      if (a.hot || a.warn) {
+        const cx = a.x + a.w / 2;
+        const cy = a.y + a.h / 2;
+        const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 34);
+        glow.addColorStop(0, a.hot ? "rgba(239, 68, 68, 0.7)" : "rgba(255, 184, 77, 0.45)");
+        glow.addColorStop(1, "rgba(239, 68, 68, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Glass tube body
+      ctx.fillStyle = a.hot
+        ? "rgba(239, 68, 68, 0.55)"
+        : a.warn
+        ? "rgba(255, 184, 77, 0.35)"
+        : "rgba(148, 163, 184, 0.18)";
+      ctx.strokeStyle = a.hot ? "#f87171" : a.warn ? "#ffb84d" : "#64748b";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(a.x, a.y, a.w, a.h, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner filament rod
+      ctx.strokeStyle = a.hot ? "#fef08a" : a.warn ? "#ffd166" : "#475569";
+      ctx.lineWidth = a.hot ? 4 : 2;
+      ctx.beginPath();
+      ctx.moveTo(a.x + a.w / 2, a.y + 6);
+      ctx.lineTo(a.x + a.w / 2, a.y + a.h - 6);
+      ctx.stroke();
+
+      ctx.restore();
     }
   }
 
@@ -1525,6 +1635,7 @@
     drawConduit(timeSec);
     drawTubes(timeSec);
     drawPlatforms();
+    drawAnodes();
     drawBumperWalls();
     drawBumpers();
     drawEnergyBallAndTarget(timeSec);
