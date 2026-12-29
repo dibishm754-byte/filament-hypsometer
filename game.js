@@ -26,6 +26,7 @@
   const phase15Btn = document.getElementById("phase15Btn");
   const phase16Btn = document.getElementById("phase16Btn");
   const phase17Btn = document.getElementById("phase17Btn");
+  const phase18Btn = document.getElementById("phase18Btn");
   const sparkCountEl = document.getElementById("sparkCount");
   const timerEl = document.getElementById("timer");
   const resetBtn = document.getElementById("resetBtn");
@@ -702,6 +703,51 @@
         { text: "Pressurize Tubes 1 → 2 → 3 (E)", x: 350, y: 280 },
       ],
     },
+    18: {
+      levelBadge: "LEVEL 3",
+      levelTitle: "The Overheating Laboratory",
+      subtitle: "Phase 18 · Advanced Laboratory Challenge",
+      spawn: { x: 45, y: 412 },
+      platforms: [
+        { x: 0, y: 460, w: 220, h: 80, label: "START (0m)" },
+        { x: 265, y: 390, w: 155, h: 22, label: "ANODE RUN" },
+        { x: 90, y: 265, w: 135, h: 22, label: "WEST H1" },
+        { x: 470, y: 300, w: 155, h: 22, label: "SHUTTLE", moving: true, axis: "y", range: 35, speed: 1.35, phase: 0.4 },
+        { x: 690, y: 155, w: 270, h: 385, label: "FINAL LAB (107m)" },
+      ],
+      beacon: { x: 870, y: 92, r: 24 },
+      sparks: [
+        { x: 157, y: 220 },
+        { x: 342, y: 345 },
+        { x: 545, y: 240 },
+        { x: 645, y: 170 },
+        { x: 790, y: 112 },
+      ],
+      powerCell: null,
+      switchObj: null,
+      conduit: [],
+      tubes: [
+        { id: 1, x: 622, y: 90, w: 54, h: 210, valveX: 548, valveY: 300, active: false, lift: 840 },
+      ],
+      bumpers: [
+        { x: 185, y: 448, r: 24, angle: -0.62, launchVx: 230, launchVy: -610, cooldown: 0, hitAnim: 0 },
+      ],
+      bumperWalls: [],
+      anodes: [
+        { x: 330, y: 354, w: 24, h: 36, offset: 0.2 },
+        { x: 385, y: 354, w: 24, h: 36, offset: 1.8 },
+      ],
+      mechanisms: [
+        { id: "H1", x: 157, y: 265, active: false },
+        { id: "H2", x: 760, y: 155, active: false },
+      ],
+      winBadge: "LEVEL 3 COMPLETE",
+      winTitle: "Laboratory Mastered!",
+      winDesc: "You completed all 18 phases across the Beginner, Bounce, and Overheating Laboratories!",
+      hints: [
+        { text: "H1 + H2 + Tube → Final Beacon!", x: 460, y: 215 },
+      ],
+    },
   };
 
   // State
@@ -754,6 +800,7 @@
     phase15Btn.classList.toggle("active", num === 15);
     phase16Btn.classList.toggle("active", num === 16);
     phase17Btn.classList.toggle("active", num === 17);
+    phase18Btn.classList.toggle("active", num === 18);
     levelBadgeEl.textContent = phase.levelBadge || "LEVEL 1";
     levelTitleEl.textContent = phase.levelTitle || "The Beginner Laboratory";
     phaseSubtitleEl.textContent = phase.subtitle;
@@ -913,12 +960,18 @@
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Activate E3 at Summit (<kbd>E</kbd>)</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Lit Beacon</span></div>
       `;
-    } else {
+    } else if (currentPhase === 17) {
       const activeCount = tubes.filter((t) => t.active).length;
       objectivesEl.innerHTML = `
         <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Pressurize Tubes (${activeCount}/3)</span></div>
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Reach the Steam Summit</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Filament Beacon</span></div>
+      `;
+    } else {
+      objectivesEl.innerHTML = `
+        <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Activate H1 &amp; H2 (<kbd>E</kbd>)</span></div>
+        <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Pressurize Tube (<kbd>E</kbd>)</span></div>
+        <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Complete Level 3</span></div>
       `;
     }
   }
@@ -1036,10 +1089,15 @@
       o1.classList.toggle("done", !!(m1 && m1.active && m2 && m2.active));
       o2.classList.toggle("done", !!(m3 && m3.active));
       o3.classList.toggle("done", won);
-    } else {
+    } else if (currentPhase === 17) {
       const activeCount = tubes.filter((t) => t.active).length;
       o1.classList.toggle("done", activeCount >= 3);
       o2.classList.toggle("done", player.x >= 740 && player.y + player.h <= 155);
+      o3.classList.toggle("done", won);
+    } else {
+      const allOn = mechanisms.length > 0 && mechanisms.every((m) => m.active);
+      o1.classList.toggle("done", allOn);
+      o2.classList.toggle("done", pressurizedAnyTube);
       o3.classList.toggle("done", won);
     }
   }
@@ -1159,8 +1217,9 @@
   phase15Btn.addEventListener("click", () => loadPhase(15));
   phase16Btn.addEventListener("click", () => loadPhase(16));
   phase17Btn.addEventListener("click", () => loadPhase(17));
+  phase18Btn.addEventListener("click", () => loadPhase(18));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 17) loadPhase(currentPhase + 1);
+    if (currentPhase < 18) loadPhase(currentPhase + 1);
     else loadPhase(1);
   });
 
@@ -1435,7 +1494,7 @@
           winBadgeEl.textContent = phase.winBadge;
           winTitleEl.textContent = phase.winTitle;
           winDescEl.textContent = phase.winDesc;
-          nextPhaseBtn.textContent = currentPhase < 17 ? "Next Phase →" : "Back to P1";
+          nextPhaseBtn.textContent = currentPhase < 18 ? "Next Phase →" : "Back to P1";
           finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
           finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
           finalJumpsEl.textContent = `${jumps}`;
@@ -1499,7 +1558,7 @@
         winBadgeEl.textContent = phase.winBadge;
         winTitleEl.textContent = phase.winTitle;
         winDescEl.textContent = phase.winDesc;
-        nextPhaseBtn.textContent = currentPhase < 17 ? "Next Phase →" : "Back to P1";
+        nextPhaseBtn.textContent = currentPhase < 18 ? "Next Phase →" : "Back to P1";
         finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
         finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
         finalJumpsEl.textContent = `${jumps}`;
@@ -2053,7 +2112,7 @@
   }
 
   function drawElevationGauge() {
-    if (currentPhase !== 4 && currentPhase !== 6 && currentPhase !== 12 && currentPhase !== 16) return;
+    if (currentPhase !== 4 && currentPhase !== 6 && currentPhase !== 12 && currentPhase !== 16 && currentPhase !== 18) return;
     const alt = Math.max(0, Math.round((460 - (player.y + player.h)) * 0.35));
     const kPa = (101.3 - alt * 0.012).toFixed(1);
 
