@@ -13,11 +13,15 @@
         <span class="badge">LEVEL 1</span>
         <div>
           <h1>The Beginner Laboratory</h1>
-          <p class="subtitle">Phase 1 · Basic Movement &amp; Jumping</p>
+          <p class="subtitle" id="phaseSubtitle">Phase 1 · Basic Movement &amp; Jumping</p>
         </div>
       </div>
 
       <div class="hud-stats">
+        <div class="phase-switcher">
+          <button class="phase-btn active" id="phase1Btn" title="Phase 1">P1</button>
+          <button class="phase-btn" id="phase2Btn" title="Phase 2">P2</button>
+        </div>
         <div class="stat">
           <span class="stat-label">SPARKS</span>
           <span class="stat-value" id="sparkCount">0 / 5</span>
@@ -33,26 +37,13 @@
     <div class="canvas-wrap">
       <canvas id="gameCanvas" width="960" height="540"></canvas>
 
-      <div class="objectives" id="objectives">
-        <div class="obj-item" id="obj-move">
-          <span class="obj-dot"></span>
-          <span>Move Left &amp; Right <kbd>A</kbd><kbd>D</kbd></span>
-        </div>
-        <div class="obj-item" id="obj-jump">
-          <span class="obj-dot"></span>
-          <span>Jump <kbd>Space</kbd> / <kbd>W</kbd></span>
-        </div>
-        <div class="obj-item" id="obj-goal">
-          <span class="obj-dot"></span>
-          <span>Reach the Filament Beacon</span>
-        </div>
-      </div>
+      <div class="objectives" id="objectives"></div>
 
       <div class="overlay hidden" id="winOverlay">
         <div class="overlay-card">
-          <span class="badge badge-success">PHASE 1 COMPLETE</span>
-          <h2>Calibration Successful!</h2>
-          <p>You mastered basic movement and jumping in the Beginner Laboratory.</p>
+          <span class="badge badge-success" id="winBadge">PHASE 1 COMPLETE</span>
+          <h2 id="winTitle">Calibration Successful!</h2>
+          <p id="winDesc">You mastered basic movement and jumping in the Beginner Laboratory.</p>
           <div class="overlay-stats">
             <div>
               <strong id="finalTime">0.0s</strong>
@@ -67,14 +58,18 @@
               <span>Jumps</span>
             </div>
           </div>
-          <button class="btn-primary" id="playAgainBtn">Play Again</button>
+          <div class="overlay-actions">
+            <button class="btn-secondary" id="playAgainBtn">Replay</button>
+            <button class="btn-primary" id="nextPhaseBtn">Next Phase →</button>
+          </div>
         </div>
       </div>
     </div>
 
     <footer class="controls-bar">
       <span><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd> Move</span>
-      <span><kbd>W</kbd> / <kbd>↑</kbd> / <kbd>Space</kbd> Jump (hold for higher)</span>
+      <span><kbd>W</kbd> / <kbd>↑</kbd> / <kbd>Space</kbd> Jump</span>
+      <span><kbd>E</kbd> Interact</span>
       <span><kbd>R</kbd> Restart</span>
     </footer>
   </div>

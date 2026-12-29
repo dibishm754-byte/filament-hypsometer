@@ -6,17 +6,22 @@
   const H = canvas.height;
 
   // UI elements
+  const phaseSubtitleEl = document.getElementById("phaseSubtitle");
+  const phase1Btn = document.getElementById("phase1Btn");
+  const phase2Btn = document.getElementById("phase2Btn");
   const sparkCountEl = document.getElementById("sparkCount");
   const timerEl = document.getElementById("timer");
   const resetBtn = document.getElementById("resetBtn");
   const playAgainBtn = document.getElementById("playAgainBtn");
+  const nextPhaseBtn = document.getElementById("nextPhaseBtn");
   const winOverlay = document.getElementById("winOverlay");
+  const winBadgeEl = document.getElementById("winBadge");
+  const winTitleEl = document.getElementById("winTitle");
+  const winDescEl = document.getElementById("winDesc");
   const finalTimeEl = document.getElementById("finalTime");
   const finalSparksEl = document.getElementById("finalSparks");
   const finalJumpsEl = document.getElementById("finalJumps");
-  const objMoveEl = document.getElementById("obj-move");
-  const objJumpEl = document.getElementById("obj-jump");
-  const objGoalEl = document.getElementById("obj-goal");
+  const objectivesEl = document.getElementById("objectives");
 
   // Physics constants
   const GRAVITY = 1650;
@@ -29,26 +34,79 @@
   const COYOTE_TIME = 0.12;
   const JUMP_BUFFER = 0.12;
 
-  // Level 1, Phase 1 geometry
-  const platforms = [
-    { x: 0, y: 460, w: 320, h: 80, label: "START PAD" },
-    { x: 375, y: 410, w: 150, h: 24, label: "BENCH A" },
-    { x: 565, y: 345, w: 135, h: 24, label: "BENCH B" },
-    { x: 430, y: 270, w: 110, h: 20, label: "STEP" },
-    { x: 740, y: 300, w: 220, h: 240, label: "GOAL BAY" },
-  ];
-
-  const beacon = { x: 850, y: 238, r: 22 };
-
-  const initialSparks = [
-    { x: 240, y: 420 },
-    { x: 450, y: 365 },
-    { x: 632, y: 300 },
-    { x: 485, y: 225 },
-    { x: 790, y: 258 },
-  ];
+  // Phase definitions
+  const PHASES = {
+    1: {
+      subtitle: "Phase 1 · Basic Movement & Jumping",
+      spawn: { x: 80, y: 412 },
+      platforms: [
+        { x: 0, y: 460, w: 320, h: 80, label: "START PAD" },
+        { x: 375, y: 410, w: 150, h: 24, label: "BENCH A" },
+        { x: 565, y: 345, w: 135, h: 24, label: "BENCH B" },
+        { x: 430, y: 270, w: 110, h: 20, label: "STEP" },
+        { x: 740, y: 300, w: 220, h: 240, label: "GOAL BAY" },
+      ],
+      beacon: { x: 850, y: 238, r: 22 },
+      sparks: [
+        { x: 240, y: 420 },
+        { x: 450, y: 365 },
+        { x: 632, y: 300 },
+        { x: 485, y: 225 },
+        { x: 790, y: 258 },
+      ],
+      powerCell: null,
+      switchObj: null,
+      conduit: [],
+      winBadge: "PHASE 1 COMPLETE",
+      winTitle: "Calibration Successful!",
+      winDesc: "You mastered basic movement and jumping in the Beginner Laboratory.",
+      hints: [
+        { text: "A / D  to move", x: 160, y: 442 },
+        { text: "SPACE  to jump", x: 345, y: 378 },
+      ],
+    },
+    2: {
+      subtitle: "Phase 2 · Activate the First Tungsten Filament",
+      spawn: { x: 60, y: 412 },
+      platforms: [
+        { x: 0, y: 460, w: 260, h: 80, label: "POWER BAY" },
+        { x: 310, y: 410, w: 150, h: 24, label: "RELAY A" },
+        { x: 140, y: 320, w: 150, h: 22, label: "CELL RACK" },
+        { x: 360, y: 255, w: 140, h: 22, label: "SWITCH DECK" },
+        { x: 560, y: 340, w: 160, h: 24, label: "CONDUIT BRIDGE" },
+        { x: 760, y: 290, w: 200, h: 250, label: "FILAMENT CHAMBER" },
+      ],
+      beacon: { x: 860, y: 224, r: 26 },
+      sparks: [
+        { x: 385, y: 368 },
+        { x: 215, y: 278 },
+        { x: 430, y: 212 },
+        { x: 640, y: 298 },
+        { x: 795, y: 246 },
+      ],
+      powerCell: { x: 215, y: 290 },
+      switchObj: { x: 430, y: 255, w: 26, h: 36 },
+      conduit: [
+        { x: 430, y: 255 },
+        { x: 430, y: 310 },
+        { x: 640, y: 310 },
+        { x: 640, y: 290 },
+        { x: 860, y: 290 },
+        { x: 860, y: 252 },
+      ],
+      winBadge: "PHASE 2 COMPLETE",
+      winTitle: "Tungsten Filament Active!",
+      winDesc: "You powered the circuit and ignited the lab's first tungsten filament.",
+      hints: [
+        { text: "1. Grab Power Cell", x: 215, y: 248 },
+        { text: "2. Press E at Switch", x: 430, y: 184 },
+      ],
+    },
+  };
 
   // State
+  let currentPhase = 1;
+  let phase = PHASES[1];
   let keys = {};
   let player, sparks, particles;
   let elapsed = 0;
@@ -56,13 +114,27 @@
   let movedLeft = false;
   let movedRight = false;
   let didJump = false;
+  let hasCell = false;
+  let filamentActive = false;
+  let filamentGlow = 0;
   let won = false;
   let lastTime = 0;
+  let statusFlash = "";
+  let statusFlashTimer = 0;
+
+  function loadPhase(num) {
+    currentPhase = num;
+    phase = PHASES[num];
+    phase1Btn.classList.toggle("active", num === 1);
+    phase2Btn.classList.toggle("active", num === 2);
+    phaseSubtitleEl.textContent = phase.subtitle;
+    resetGame();
+  }
 
   function resetGame() {
     player = {
-      x: 80,
-      y: 412,
+      x: phase.spawn.x,
+      y: phase.spawn.y,
       w: 30,
       h: 44,
       vx: 0,
@@ -73,7 +145,7 @@
       jumpBuffer: 0,
       squash: 1,
     };
-    sparks = initialSparks.map((s, i) => ({
+    sparks = phase.sparks.map((s, i) => ({
       x: s.x,
       y: s.y,
       collected: false,
@@ -85,18 +157,42 @@
     movedLeft = false;
     movedRight = false;
     didJump = false;
+    hasCell = false;
+    filamentActive = currentPhase === 1;
+    filamentGlow = currentPhase === 1 ? 1 : 0;
     won = false;
+    statusFlash = "";
+    statusFlashTimer = 0;
 
     winOverlay.classList.add("hidden");
-    objMoveEl.classList.remove("done");
-    objJumpEl.classList.remove("done");
-    objGoalEl.classList.remove("done");
+    renderObjectives();
     updateHUD();
   }
 
+  function renderObjectives() {
+    if (currentPhase === 1) {
+      objectivesEl.innerHTML = `
+        <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Move Left &amp; Right <kbd>A</kbd><kbd>D</kbd></span></div>
+        <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Jump <kbd>Space</kbd> / <kbd>W</kbd></span></div>
+        <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Reach the Filament Beacon</span></div>
+      `;
+    } else {
+      objectivesEl.innerHTML = `
+        <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Collect the Power Cell</span></div>
+        <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Flip the Switch <kbd>E</kbd></span></div>
+        <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Reach the Lit Tungsten Filament</span></div>
+      `;
+    }
+  }
+
+  function flashMessage(msg) {
+    statusFlash = msg;
+    statusFlashTimer = 1.6;
+  }
+
   function respawn() {
-    player.x = 80;
-    player.y = 412;
+    player.x = phase.spawn.x;
+    player.y = phase.spawn.y;
     player.vx = 0;
     player.vy = 0;
     player.grounded = false;
@@ -126,27 +222,58 @@
     const collected = sparks.filter((s) => s.collected).length;
     sparkCountEl.textContent = `${collected} / ${sparks.length}`;
     timerEl.textContent = `${elapsed.toFixed(1)}s`;
-    if (movedLeft && movedRight) objMoveEl.classList.add("done");
-    if (didJump) objJumpEl.classList.add("done");
-    if (won) objGoalEl.classList.add("done");
+
+    const o1 = document.getElementById("obj-1");
+    const o2 = document.getElementById("obj-2");
+    const o3 = document.getElementById("obj-3");
+    if (!o1 || !o2 || !o3) return;
+
+    if (currentPhase === 1) {
+      o1.classList.toggle("done", movedLeft && movedRight);
+      o2.classList.toggle("done", didJump);
+      o3.classList.toggle("done", won);
+    } else {
+      o1.classList.toggle("done", hasCell);
+      o2.classList.toggle("done", filamentActive);
+      o3.classList.toggle("done", won);
+    }
+  }
+
+  function isNearSwitch() {
+    if (!phase.switchObj) return false;
+    const dx = player.x + player.w / 2 - phase.switchObj.x;
+    const dy = player.y + player.h - phase.switchObj.y;
+    return Math.hypot(dx, dy) < 52;
+  }
+
+  function tryInteract() {
+    if (won || !phase.switchObj || filamentActive) return;
+    if (!isNearSwitch()) return;
+    if (!hasCell) {
+      flashMessage("Power Cell required first!");
+      spawnBurst(phase.switchObj.x, phase.switchObj.y - 18, "#f87171", 10);
+      return;
+    }
+    filamentActive = true;
+    flashMessage("Tungsten Filament Energized!");
+    spawnBurst(phase.switchObj.x, phase.switchObj.y - 18, "#ffb84d", 22);
+    spawnBurst(phase.beacon.x, phase.beacon.y, "#fff3b0", 26);
   }
 
   // Input
   window.addEventListener("keydown", (e) => {
     const code = e.code;
-    if (
-      ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(code)
-    ) {
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(code)) {
       e.preventDefault();
     }
     if (code === "KeyR") {
       resetGame();
       return;
     }
-    if (
-      !keys[code] &&
-      (code === "Space" || code === "KeyW" || code === "ArrowUp")
-    ) {
+    if (code === "KeyE" && !keys[code]) {
+      tryInteract();
+    }
+    if (!keys[code] && (code === "Space" || code === "KeyW" || code === "ArrowUp")) {
       player.jumpBuffer = JUMP_BUFFER;
     }
     keys[code] = true;
@@ -155,19 +282,30 @@
   window.addEventListener("keyup", (e) => {
     const code = e.code;
     keys[code] = false;
-    // Variable jump height when releasing jump early
-    if (
-      (code === "Space" || code === "KeyW" || code === "ArrowUp") &&
-      player.vy < -220
-    ) {
+    if ((code === "Space" || code === "KeyW" || code === "ArrowUp") && player.vy < -220) {
       player.vy *= 0.58;
     }
   });
 
   resetBtn.addEventListener("click", resetGame);
   playAgainBtn.addEventListener("click", resetGame);
+  phase1Btn.addEventListener("click", () => loadPhase(1));
+  phase2Btn.addEventListener("click", () => loadPhase(2));
+  nextPhaseBtn.addEventListener("click", () => {
+    if (currentPhase === 1) {
+      loadPhase(2);
+    } else {
+      loadPhase(1);
+    }
+  });
 
   function update(dt) {
+    if (statusFlashTimer > 0) statusFlashTimer = Math.max(0, statusFlashTimer - dt);
+
+    // Smooth filament heat-up animation
+    const targetGlow = filamentActive ? 1 : 0;
+    filamentGlow += (targetGlow - filamentGlow) * Math.min(1, dt * 3.5);
+
     if (won) {
       updateParticles(dt);
       return;
@@ -195,7 +333,6 @@
 
     player.vx = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, player.vx));
 
-    // Coyote & jump buffer timers
     if (player.grounded) {
       player.coyote = COYOTE_TIME;
     } else {
@@ -216,11 +353,10 @@
       spawnBurst(player.x + player.w / 2, player.y + player.h, "#cbd5e1", 7);
     }
 
-    // Gravity
     player.vy += GRAVITY * dt;
     player.vy = Math.min(player.vy, 900);
 
-    // Move X & resolve
+    // Move X
     player.x += player.vx * dt;
     if (player.x < 0) {
       player.x = 0;
@@ -231,7 +367,7 @@
       player.vx = 0;
     }
 
-    for (const p of platforms) {
+    for (const p of phase.platforms) {
       if (rectsOverlap(player, p)) {
         if (player.vx > 0) {
           player.x = p.x - player.w;
@@ -243,12 +379,12 @@
       }
     }
 
-    // Move Y & resolve
+    // Move Y
     const wasGrounded = player.grounded;
     player.grounded = false;
     player.y += player.vy * dt;
 
-    for (const p of platforms) {
+    for (const p of phase.platforms) {
       if (rectsOverlap(player, p)) {
         if (player.vy > 0) {
           player.y = p.y - player.h;
@@ -265,15 +401,24 @@
       }
     }
 
-    // Smooth squash recovery
     player.squash += (1 - player.squash) * Math.min(1, dt * 14);
 
-    // Pit respawn
     if (player.y > H + 80) {
       respawn();
     }
 
-    // Sparks collection
+    // Power cell pickup
+    if (phase.powerCell && !hasCell) {
+      const dx = player.x + player.w / 2 - phase.powerCell.x;
+      const dy = player.y + player.h / 2 - phase.powerCell.y;
+      if (Math.hypot(dx, dy) < 30) {
+        hasCell = true;
+        flashMessage("Power Cell Collected!");
+        spawnBurst(phase.powerCell.x, phase.powerCell.y, "#38d9f5", 18);
+      }
+    }
+
+    // Sparks
     for (const s of sparks) {
       s.phase += dt * 3;
       if (s.collected) continue;
@@ -286,16 +431,24 @@
     }
 
     // Beacon goal check
-    const bx = player.x + player.w / 2 - beacon.x;
-    const by = player.y + player.h / 2 - beacon.y;
-    if (Math.hypot(bx, by) < 38) {
-      won = true;
-      spawnBurst(beacon.x, beacon.y, "#4ade80", 28);
-      spawnBurst(beacon.x, beacon.y, "#ffb84d", 20);
-      finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
-      finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
-      finalJumpsEl.textContent = `${jumps}`;
-      winOverlay.classList.remove("hidden");
+    const bx = player.x + player.w / 2 - phase.beacon.x;
+    const by = player.y + player.h / 2 - phase.beacon.y;
+    if (Math.hypot(bx, by) < 40) {
+      if (!filamentActive) {
+        if (statusFlashTimer <= 0) flashMessage("Activate the switch (E) to ignite!");
+      } else {
+        won = true;
+        spawnBurst(phase.beacon.x, phase.beacon.y, "#4ade80", 28);
+        spawnBurst(phase.beacon.x, phase.beacon.y, "#ffb84d", 20);
+        winBadgeEl.textContent = phase.winBadge;
+        winTitleEl.textContent = phase.winTitle;
+        winDescEl.textContent = phase.winDesc;
+        nextPhaseBtn.textContent = currentPhase === 1 ? "Next Phase →" : "Back to P1";
+        finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
+        finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
+        finalJumpsEl.textContent = `${jumps}`;
+        winOverlay.classList.remove("hidden");
+      }
     }
 
     updateParticles(dt);
@@ -326,65 +479,157 @@
     ctx.fillStyle = "#0d1522";
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle lab grid
     ctx.strokeStyle = "rgba(56, 217, 245, 0.06)";
     ctx.lineWidth = 1;
-    const grid = 40;
-    for (let x = 0; x <= W; x += grid) {
+    for (let x = 0; x <= W; x += 40) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
       ctx.lineTo(x, H);
       ctx.stroke();
     }
-    for (let y = 0; y <= H; y += grid) {
+    for (let y = 0; y <= H; y += 40) {
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(W, y);
       ctx.stroke();
     }
 
-    // Soft ambient glow behind the beacon
-    const glow = ctx.createRadialGradient(
-      beacon.x,
-      beacon.y,
-      10,
-      beacon.x,
-      beacon.y,
-      150
-    );
-    glow.addColorStop(0, "rgba(255, 184, 77, 0.22)");
-    glow.addColorStop(1, "rgba(255, 184, 77, 0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(beacon.x - 150, beacon.y - 150, 300, 300);
+    // Ambient beacon glow scaled by filamentGlow
+    if (filamentGlow > 0.02) {
+      const glow = ctx.createRadialGradient(
+        phase.beacon.x,
+        phase.beacon.y,
+        10,
+        phase.beacon.x,
+        phase.beacon.y,
+        180
+      );
+      glow.addColorStop(0, `rgba(255, 196, 84, ${0.32 * filamentGlow})`);
+      glow.addColorStop(1, "rgba(255, 184, 77, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(phase.beacon.x - 180, phase.beacon.y - 180, 360, 360);
+    }
 
-    // Diegetic floor hint text
-    ctx.fillStyle = "rgba(143, 163, 189, 0.45)";
+    // Diegetic hints
+    ctx.fillStyle = "rgba(143, 163, 189, 0.5)";
     ctx.font = "600 12px system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("A / D  to move", 160, 442);
-    ctx.fillText("SPACE  to jump", 345, 378);
+    for (const h of phase.hints) {
+      ctx.fillText(h.text, h.x, h.y);
+    }
+  }
+
+  function drawConduit(timeSec) {
+    if (!phase.conduit || phase.conduit.length < 2) return;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    // Base pipe
+    ctx.beginPath();
+    ctx.moveTo(phase.conduit[0].x, phase.conduit[0].y);
+    for (let i = 1; i < phase.conduit.length; i++) {
+      ctx.lineTo(phase.conduit[i].x, phase.conduit[i].y);
+    }
+    ctx.strokeStyle = "#22344d";
+    ctx.lineWidth = 6;
+    ctx.stroke();
+
+    // Animated power flow when active
+    if (filamentActive) {
+      ctx.strokeStyle = "#ffb84d";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([12, 10]);
+      ctx.lineDashOffset = -timeSec * 90;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
   }
 
   function drawPlatforms() {
-    for (const p of platforms) {
-      // Body
+    for (const p of phase.platforms) {
       ctx.fillStyle = "#18263b";
       ctx.fillRect(p.x, p.y, p.w, p.h);
 
-      // Glowing top edge
       ctx.fillStyle = "#38d9f5";
       ctx.fillRect(p.x, p.y, p.w, 3);
 
-      // Border
       ctx.strokeStyle = "#2b4263";
       ctx.lineWidth = 1;
       ctx.strokeRect(p.x + 0.5, p.y + 0.5, p.w - 1, p.h - 1);
 
-      // Label
       ctx.fillStyle = "rgba(143, 163, 189, 0.4)";
       ctx.font = "700 10px ui-monospace, monospace";
       ctx.textAlign = "left";
       ctx.fillText(p.label, p.x + 10, p.y + 16);
+    }
+  }
+
+  function drawPowerCell(timeSec) {
+    if (!phase.powerCell || hasCell) return;
+    const x = phase.powerCell.x;
+    const y = phase.powerCell.y + Math.sin(timeSec * 3.5) * 5;
+
+    const halo = ctx.createRadialGradient(x, y, 4, x, y, 26);
+    halo.addColorStop(0, "rgba(56, 217, 245, 0.55)");
+    halo.addColorStop(1, "rgba(56, 217, 245, 0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(x, y, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Battery body
+    ctx.fillStyle = "#0f172a";
+    ctx.strokeStyle = "#38d9f5";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x - 10, y - 14, 20, 28, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Terminal cap
+    ctx.fillStyle = "#38d9f5";
+    ctx.fillRect(x - 4, y - 18, 8, 4);
+
+    // Charge bars
+    ctx.fillStyle = "#38d9f5";
+    ctx.fillRect(x - 6, y + 4, 12, 6);
+    ctx.fillRect(x - 6, y - 4, 12, 6);
+  }
+
+  function drawSwitch() {
+    if (!phase.switchObj) return;
+    const { x, y } = phase.switchObj;
+
+    // Housing
+    ctx.fillStyle = "#1e293b";
+    ctx.strokeStyle = filamentActive ? "#ffb84d" : "#475569";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x - 14, y - 36, 28, 36, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Lever
+    ctx.strokeStyle = filamentActive ? "#ffd166" : "#94a3b8";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(x, y - 14);
+    ctx.lineTo(filamentActive ? x + 12 : x - 12, y - 32);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(filamentActive ? x + 12 : x - 12, y - 32, 5, 0, Math.PI * 2);
+    ctx.fillStyle = filamentActive ? "#4ade80" : "#f87171";
+    ctx.fill();
+
+    // Prompt
+    if (!filamentActive && isNearSwitch()) {
+      ctx.fillStyle = hasCell ? "#ffd166" : "#fca5a5";
+      ctx.font = "700 12px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(hasCell ? "Press E to Activate" : "Need Power Cell", x, y - 50);
     }
   }
 
@@ -393,7 +638,6 @@
       if (s.collected) continue;
       const y = s.y + Math.sin(s.phase) * 5;
 
-      // Halo
       const halo = ctx.createRadialGradient(s.x, y, 2, s.x, y, 18);
       halo.addColorStop(0, "rgba(255, 184, 77, 0.65)");
       halo.addColorStop(1, "rgba(255, 184, 77, 0)");
@@ -402,7 +646,6 @@
       ctx.arc(s.x, y, 18, 0, Math.PI * 2);
       ctx.fill();
 
-      // Core diamond
       ctx.save();
       ctx.translate(s.x, y);
       ctx.rotate(timeSec * 2 + s.phase);
@@ -413,32 +656,42 @@
   }
 
   function drawBeacon(timeSec) {
-    const pulse = 1 + Math.sin(timeSec * 4) * 0.1;
+    const b = phase.beacon;
+    const pulse = 1 + Math.sin(timeSec * 4) * (0.04 + 0.08 * filamentGlow);
 
-    // Stand
+    // Pedestal
     ctx.fillStyle = "#2b4263";
-    ctx.fillRect(beacon.x - 16, beacon.y + 38, 32, 24);
-    ctx.fillRect(beacon.x - 6, beacon.y + 16, 12, 26);
+    ctx.fillRect(b.x - 18, b.y + 42, 36, 26);
+    ctx.fillRect(b.x - 7, b.y + 18, 14, 28);
 
-    // Outer glass bulb ring
+    // Glass bulb
     ctx.beginPath();
-    ctx.arc(beacon.x, beacon.y, beacon.r * pulse, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255, 184, 77, 0.16)";
+    ctx.arc(b.x, b.y, b.r * pulse, 0, Math.PI * 2);
+    ctx.fillStyle = filamentGlow > 0.05
+      ? `rgba(255, 184, 77, ${0.08 + 0.16 * filamentGlow})`
+      : "rgba(148, 163, 184, 0.08)";
     ctx.fill();
     ctx.lineWidth = 2.5;
-    ctx.strokeStyle = "#ffb84d";
+    ctx.strokeStyle = filamentGlow > 0.2 ? "#ffb84d" : "#475569";
     ctx.stroke();
 
-    // Inner glowing filament
+    // Tungsten filament coil
     ctx.beginPath();
-    ctx.moveTo(beacon.x - 7, beacon.y + 8);
-    ctx.lineTo(beacon.x - 4, beacon.y - 4);
-    ctx.lineTo(beacon.x, beacon.y + 2);
-    ctx.lineTo(beacon.x + 4, beacon.y - 4);
-    ctx.lineTo(beacon.x + 7, beacon.y + 8);
-    ctx.strokeStyle = "#fff3b0";
-    ctx.lineWidth = 2;
+    ctx.moveTo(b.x - 9, b.y + 10);
+    ctx.lineTo(b.x - 5, b.y - 6);
+    ctx.lineTo(b.x, b.y + 2);
+    ctx.lineTo(b.x + 5, b.y - 6);
+    ctx.lineTo(b.x + 9, b.y + 10);
+    ctx.strokeStyle = filamentGlow > 0.2 ? "#fff3b0" : "#64748b";
+    ctx.lineWidth = filamentGlow > 0.2 ? 3 : 2;
     ctx.stroke();
+
+    if (currentPhase === 2 && !filamentActive) {
+      ctx.fillStyle = "rgba(148, 163, 184, 0.75)";
+      ctx.font = "700 11px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("UNPOWERED", b.x, b.y - 34);
+    }
   }
 
   function drawPlayer() {
@@ -451,7 +704,7 @@
     const scaleX = 1 / scaleY;
     ctx.scale(scaleX, scaleY);
 
-    // Antenna filament
+    // Antenna
     ctx.strokeStyle = "#8fa3bd";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -461,7 +714,7 @@
 
     ctx.beginPath();
     ctx.arc(0, -player.h - 12, 4, 0, Math.PI * 2);
-    ctx.fillStyle = "#ffb84d";
+    ctx.fillStyle = hasCell ? "#38d9f5" : "#ffb84d";
     ctx.fill();
 
     // Body
@@ -482,8 +735,8 @@
     ctx.fillRect(-6 + eyeOffset, -player.h + 14, 4, 4);
     ctx.fillRect(2 + eyeOffset, -player.h + 14, 4, 4);
 
-    // Lab coat stripe
-    ctx.fillStyle = "#38d9f5";
+    // Stripe
+    ctx.fillStyle = hasCell ? "#ffb84d" : "#38d9f5";
     ctx.fillRect(-player.w / 2, -12, player.w, 3);
 
     ctx.restore();
@@ -500,6 +753,25 @@
     ctx.globalAlpha = 1;
   }
 
+  function drawStatusFlash() {
+    if (statusFlashTimer <= 0 || !statusFlash) return;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, statusFlashTimer);
+    ctx.fillStyle = "rgba(11, 17, 27, 0.85)";
+    ctx.beginPath();
+    ctx.roundRect(W / 2 - 150, 20, 300, 36, 10);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 184, 77, 0.45)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffd166";
+    ctx.font = "700 13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(statusFlash, W / 2, 43);
+    ctx.restore();
+  }
+
   function loop(timestamp) {
     if (!lastTime) lastTime = timestamp;
     const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
@@ -509,15 +781,19 @@
     update(dt);
 
     drawBackground();
+    drawConduit(timeSec);
     drawPlatforms();
+    drawPowerCell(timeSec);
+    drawSwitch();
     drawBeacon(timeSec);
     drawSparks(timeSec);
     drawPlayer();
     drawParticles();
+    drawStatusFlash();
 
     requestAnimationFrame(loop);
   }
 
-  resetGame();
+  loadPhase(1);
   requestAnimationFrame(loop);
 })();

@@ -104,6 +104,32 @@ body {
   color: var(--amber);
 }
 
+.phase-switcher {
+  display: flex;
+  background: #0b111b;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.phase-btn {
+  background: transparent;
+  color: var(--muted);
+  border: none;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.phase-btn.active {
+  background: rgba(56, 217, 245, 0.18);
+  color: var(--cyan);
+}
+
 .btn-reset {
   background: transparent;
   color: var(--text);
@@ -258,6 +284,29 @@ kbd {
 .overlay-stats span {
   font-size: 11px;
   color: var(--muted);
+}
+
+.overlay-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.btn-secondary {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.btn-secondary:hover {
+  border-color: var(--cyan);
+  background: rgba(56, 217, 245, 0.08);
 }
 
 .btn-primary {
