@@ -11,6 +11,7 @@
   const phase2Btn = document.getElementById("phase2Btn");
   const phase3Btn = document.getElementById("phase3Btn");
   const phase4Btn = document.getElementById("phase4Btn");
+  const phase5Btn = document.getElementById("phase5Btn");
   const sparkCountEl = document.getElementById("sparkCount");
   const timerEl = document.getElementById("timer");
   const resetBtn = document.getElementById("resetBtn");
@@ -174,6 +175,38 @@
         { text: "3. Valve (E) → Climb!", x: 560, y: 265 },
       ],
     },
+    5: {
+      subtitle: "Phase 5 · Angled Bumper Launch",
+      spawn: { x: 60, y: 412 },
+      platforms: [
+        { x: 0, y: 460, w: 300, h: 80, label: "LAUNCH BAY" },
+        { x: 430, y: 340, w: 170, h: 24, label: "MID LEDGE" },
+        { x: 710, y: 185, w: 250, h: 355, label: "HIGH PLATFORM" },
+      ],
+      beacon: { x: 855, y: 120, r: 24 },
+      sparks: [
+        { x: 305, y: 350 },
+        { x: 375, y: 270 },
+        { x: 515, y: 295 },
+        { x: 625, y: 185 },
+        { x: 760, y: 140 },
+      ],
+      powerCell: null,
+      switchObj: null,
+      conduit: [],
+      tubes: [],
+      bumpers: [
+        { x: 245, y: 448, r: 30, angle: -0.65, launchVx: 360, launchVy: -690, cooldown: 0, hitAnim: 0 },
+        { x: 550, y: 328, r: 30, angle: -0.6, launchVx: 330, launchVy: -720, cooldown: 0, hitAnim: 0 },
+      ],
+      winBadge: "PHASE 5 COMPLETE",
+      winTitle: "High Platform Reached!",
+      winDesc: "You used the angled bumpers to launch onto the high platform.",
+      hints: [
+        { text: "Step onto Angled Bumper", x: 245, y: 398 },
+        { text: "Chain the 2nd Bumper!", x: 550, y: 278 },
+      ],
+    },
   };
 
   // State
@@ -190,6 +223,8 @@
   let filamentActive = false;
   let filamentGlow = 0;
   let tubes = [];
+  let bumpers = [];
+  let usedBumper = false;
   let pressurizedAnyTube = false;
   let rodeTube = false;
   let won = false;
@@ -204,6 +239,7 @@
     phase2Btn.classList.toggle("active", num === 2);
     phase3Btn.classList.toggle("active", num === 3);
     phase4Btn.classList.toggle("active", num === 4);
+    phase5Btn.classList.toggle("active", num === 5);
     phaseSubtitleEl.textContent = phase.subtitle;
     resetGame();
   }
@@ -235,9 +271,11 @@
     movedRight = false;
     didJump = false;
     hasCell = false;
-    filamentActive = currentPhase === 1 || currentPhase === 3;
+    filamentActive = currentPhase === 1 || currentPhase === 3 || currentPhase === 5;
     filamentGlow = filamentActive ? 1 : 0;
     tubes = (phase.tubes || []).map((t) => ({ ...t, active: false }));
+    bumpers = (phase.bumpers || []).map((b) => ({ ...b, cooldown: 0, hitAnim: 0 }));
+    usedBumper = false;
     pressurizedAnyTube = false;
     rodeTube = false;
     won = false;
@@ -268,11 +306,17 @@
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Ride the Barometric Air Column</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Reach the Upper Beacon</span></div>
       `;
-    } else {
+    } else if (currentPhase === 4) {
       objectivesEl.innerHTML = `
         <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Power the Filament (Cell + <kbd>E</kbd>)</span></div>
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Pressurize the Tube (<kbd>E</kbd>)</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Reach Elevation Point 1</span></div>
+      `;
+    } else {
+      objectivesEl.innerHTML = `
+        <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Bounce off an Angled Bumper</span></div>
+        <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Land on the High Platform</span></div>
+        <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Reach the Filament Beacon</span></div>
       `;
     }
   }
@@ -332,9 +376,13 @@
       o1.classList.toggle("done", pressurizedAnyTube);
       o2.classList.toggle("done", rodeTube);
       o3.classList.toggle("done", won);
-    } else {
+    } else if (currentPhase === 4) {
       o1.classList.toggle("done", filamentActive);
       o2.classList.toggle("done", pressurizedAnyTube);
+      o3.classList.toggle("done", won);
+    } else {
+      o1.classList.toggle("done", usedBumper);
+      o2.classList.toggle("done", player.y + player.h <= 190 && player.x >= 700);
       o3.classList.toggle("done", won);
     }
   }
@@ -422,8 +470,9 @@
   phase2Btn.addEventListener("click", () => loadPhase(2));
   phase3Btn.addEventListener("click", () => loadPhase(3));
   phase4Btn.addEventListener("click", () => loadPhase(4));
+  phase5Btn.addEventListener("click", () => loadPhase(5));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 4) loadPhase(currentPhase + 1);
+    if (currentPhase < 5) loadPhase(currentPhase + 1);
     else loadPhase(1);
   });
 
@@ -541,6 +590,26 @@
 
     player.squash += (1 - player.squash) * Math.min(1, dt * 14);
 
+    // Angled bumper bounce launch
+    for (const b of bumpers) {
+      if (b.cooldown > 0) b.cooldown = Math.max(0, b.cooldown - dt);
+      if (b.hitAnim > 0) b.hitAnim = Math.max(0, b.hitAnim - dt * 4);
+
+      const dx = player.x + player.w / 2 - b.x;
+      const dy = player.y + player.h - b.y;
+      if (b.cooldown <= 0 && Math.hypot(dx, dy) < b.r + 14) {
+        player.vx = b.launchVx;
+        player.vy = b.launchVy;
+        player.grounded = false;
+        player.squash = 1.38;
+        b.cooldown = 0.25;
+        b.hitAnim = 1;
+        usedBumper = true;
+        spawnBurst(b.x, b.y - 6, "#f472b6", 18);
+        spawnBurst(b.x, b.y - 6, "#ffb84d", 10);
+      }
+    }
+
     if (player.y > H + 80) {
       respawn();
     }
@@ -581,7 +650,7 @@
         winBadgeEl.textContent = phase.winBadge;
         winTitleEl.textContent = phase.winTitle;
         winDescEl.textContent = phase.winDesc;
-        nextPhaseBtn.textContent = currentPhase < 4 ? "Next Phase →" : "Back to P1";
+        nextPhaseBtn.textContent = currentPhase < 5 ? "Next Phase →" : "Back to P1";
         finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
         finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
         finalJumpsEl.textContent = `${jumps}`;
@@ -701,6 +770,44 @@
       ctx.font = "700 10px ui-monospace, monospace";
       ctx.textAlign = "left";
       ctx.fillText(p.label, p.x + 10, p.y + 16);
+    }
+  }
+
+  function drawBumpers() {
+    for (const b of bumpers) {
+      const scale = 1 + b.hitAnim * 0.22;
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.angle);
+      ctx.scale(scale, scale);
+
+      // Glow base
+      ctx.fillStyle = b.hitAnim > 0.1
+        ? "rgba(244, 114, 182, 0.45)"
+        : "rgba(255, 184, 77, 0.25)";
+      ctx.beginPath();
+      ctx.roundRect(-30, -14, 60, 18, 6);
+      ctx.fill();
+
+      // Solid angled deflector pad
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = b.hitAnim > 0.1 ? "#f472b6" : "#ffb84d";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(-26, -8, 52, 12, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Launch chevron arrow
+      ctx.strokeStyle = b.hitAnim > 0.1 ? "#fff" : "#ffd166";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-10, -16);
+      ctx.lineTo(0, -26);
+      ctx.lineTo(10, -16);
+      ctx.stroke();
+
+      ctx.restore();
     }
   }
 
@@ -1012,6 +1119,7 @@
     drawConduit(timeSec);
     drawTubes(timeSec);
     drawPlatforms();
+    drawBumpers();
     drawPowerCell(timeSec);
     drawSwitch();
     drawBeacon(timeSec);
