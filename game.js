@@ -27,6 +27,7 @@
   const phase16Btn = document.getElementById("phase16Btn");
   const phase17Btn = document.getElementById("phase17Btn");
   const phase18Btn = document.getElementById("phase18Btn");
+  const phase19Btn = document.getElementById("phase19Btn");
   const sparkCountEl = document.getElementById("sparkCount");
   const timerEl = document.getElementById("timer");
   const resetBtn = document.getElementById("resetBtn");
@@ -748,6 +749,45 @@
         { text: "H1 + H2 + Tube → Final Beacon!", x: 460, y: 215 },
       ],
     },
+    19: {
+      levelBadge: "LEVEL 4",
+      levelTitle: "The Master Hypsometer",
+      subtitle: "Phase 19 · Complex Bumper Arrangements",
+      spawn: { x: 45, y: 412 },
+      platforms: [
+        { x: 0, y: 460, w: 220, h: 80, label: "MASTER ENTRY" },
+        { x: 350, y: 390, w: 130, h: 20, label: "RELAY PAD" },
+        { x: 700, y: 155, w: 260, h: 385, label: "MASTER DECK" },
+      ],
+      beacon: { x: 870, y: 92, r: 24 },
+      sparks: [
+        { x: 280, y: 360 },
+        { x: 415, y: 320 },
+        { x: 545, y: 255 },
+        { x: 380, y: 190 },
+        { x: 775, y: 112 },
+      ],
+      powerCell: null,
+      switchObj: null,
+      conduit: [],
+      tubes: [],
+      bumpers: [
+        { x: 185, y: 448, r: 26, angle: -0.62, launchVx: 320, launchVy: -610, cooldown: 0, hitAnim: 0 },
+        { x: 440, y: 378, r: 26, angle: -0.58, launchVx: 340, launchVy: -640, cooldown: 0, hitAnim: 0 },
+      ],
+      bumperWalls: [
+        { x: 615, y: 220, w: 22, h: 170, launchVx: -360, launchVy: -650, dir: -1, cooldown: 0, hitAnim: 0 },
+        { x: 280, y: 130, w: 22, h: 165, launchVx: 420, launchVy: -640, dir: 1, cooldown: 0, hitAnim: 0 },
+      ],
+      anodes: [],
+      mechanisms: [],
+      winBadge: "PHASE 19 COMPLETE",
+      winTitle: "Bumper Matrix Cleared!",
+      winDesc: "You navigated the complex bumper arrangement of The Master Hypsometer.",
+      hints: [
+        { text: "Chain bumpers & walls to the summit!", x: 440, y: 135 },
+      ],
+    },
   };
 
   // State
@@ -801,6 +841,7 @@
     phase16Btn.classList.toggle("active", num === 16);
     phase17Btn.classList.toggle("active", num === 17);
     phase18Btn.classList.toggle("active", num === 18);
+    phase19Btn.classList.toggle("active", num === 19);
     levelBadgeEl.textContent = phase.levelBadge || "LEVEL 1";
     levelTitleEl.textContent = phase.levelTitle || "The Beginner Laboratory";
     phaseSubtitleEl.textContent = phase.subtitle;
@@ -834,7 +875,7 @@
     movedRight = false;
     didJump = false;
     hasCell = false;
-    filamentActive = currentPhase === 1 || currentPhase === 3 || currentPhase === 5 || currentPhase === 7 || currentPhase === 8 || currentPhase === 9 || currentPhase === 10 || currentPhase === 13 || currentPhase === 14 || currentPhase === 15 || currentPhase === 17;
+    filamentActive = currentPhase === 1 || currentPhase === 3 || currentPhase === 5 || currentPhase === 7 || currentPhase === 8 || currentPhase === 9 || currentPhase === 10 || currentPhase === 13 || currentPhase === 14 || currentPhase === 15 || currentPhase === 17 || currentPhase === 19;
     filamentGlow = filamentActive ? 1 : 0;
     platforms = phase.platforms.map((p) => ({
       ...p,
@@ -967,11 +1008,17 @@
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Reach the Steam Summit</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Filament Beacon</span></div>
       `;
-    } else {
+    } else if (currentPhase === 18) {
       objectivesEl.innerHTML = `
         <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Activate H1 &amp; H2 (<kbd>E</kbd>)</span></div>
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Pressurize Tube (<kbd>E</kbd>)</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Complete Level 3</span></div>
+      `;
+    } else {
+      objectivesEl.innerHTML = `
+        <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Use Bumpers &amp; 2 Bumper Walls</span></div>
+        <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Reach the Master Deck</span></div>
+        <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Filament Beacon</span></div>
       `;
     }
   }
@@ -1094,10 +1141,14 @@
       o1.classList.toggle("done", activeCount >= 3);
       o2.classList.toggle("done", player.x >= 740 && player.y + player.h <= 155);
       o3.classList.toggle("done", won);
-    } else {
+    } else if (currentPhase === 18) {
       const allOn = mechanisms.length > 0 && mechanisms.every((m) => m.active);
       o1.classList.toggle("done", allOn);
       o2.classList.toggle("done", pressurizedAnyTube);
+      o3.classList.toggle("done", won);
+    } else {
+      o1.classList.toggle("done", usedBumper && wallBounces >= 2);
+      o2.classList.toggle("done", player.x >= 695 && player.y + player.h <= 165);
       o3.classList.toggle("done", won);
     }
   }
@@ -1218,8 +1269,9 @@
   phase16Btn.addEventListener("click", () => loadPhase(16));
   phase17Btn.addEventListener("click", () => loadPhase(17));
   phase18Btn.addEventListener("click", () => loadPhase(18));
+  phase19Btn.addEventListener("click", () => loadPhase(19));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 18) loadPhase(currentPhase + 1);
+    if (currentPhase < 19) loadPhase(currentPhase + 1);
     else loadPhase(1);
   });
 
@@ -1494,7 +1546,7 @@
           winBadgeEl.textContent = phase.winBadge;
           winTitleEl.textContent = phase.winTitle;
           winDescEl.textContent = phase.winDesc;
-          nextPhaseBtn.textContent = currentPhase < 18 ? "Next Phase →" : "Back to P1";
+          nextPhaseBtn.textContent = currentPhase < 19 ? "Next Phase →" : "Back to P1";
           finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
           finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
           finalJumpsEl.textContent = `${jumps}`;
@@ -1558,7 +1610,7 @@
         winBadgeEl.textContent = phase.winBadge;
         winTitleEl.textContent = phase.winTitle;
         winDescEl.textContent = phase.winDesc;
-        nextPhaseBtn.textContent = currentPhase < 18 ? "Next Phase →" : "Back to P1";
+        nextPhaseBtn.textContent = currentPhase < 19 ? "Next Phase →" : "Back to P1";
         finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
         finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
         finalJumpsEl.textContent = `${jumps}`;
