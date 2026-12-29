@@ -16,6 +16,7 @@
   const phase5Btn = document.getElementById("phase5Btn");
   const phase6Btn = document.getElementById("phase6Btn");
   const phase7Btn = document.getElementById("phase7Btn");
+  const phase8Btn = document.getElementById("phase8Btn");
   const sparkCountEl = document.getElementById("sparkCount");
   const timerEl = document.getElementById("timer");
   const resetBtn = document.getElementById("resetBtn");
@@ -289,6 +290,43 @@
         { text: "Launch Up! →", x: 390, y: 146 },
       ],
     },
+    8: {
+      levelBadge: "LEVEL 2",
+      levelTitle: "The Bounce Laboratory",
+      subtitle: "Phase 8 · Bounce the Energy Ball into the Target",
+      spawn: { x: 80, y: 412 },
+      platforms: [
+        { x: 0, y: 460, w: 960, h: 80, label: "ENERGY RANGE" },
+        { x: 640, y: 260, w: 260, h: 24, label: "TARGET DECK" },
+      ],
+      beacon: { x: 840, y: 196, r: 22 },
+      sparks: [
+        { x: 260, y: 410 },
+        { x: 410, y: 350 },
+        { x: 525, y: 245 },
+        { x: 690, y: 215 },
+        { x: 760, y: 215 },
+      ],
+      powerCell: null,
+      switchObj: null,
+      conduit: [],
+      tubes: [],
+      bumpers: [
+        { x: 410, y: 448, r: 30, angle: -0.58, launchVx: 360, launchVy: -660, cooldown: 0, hitAnim: 0 },
+      ],
+      bumperWalls: [
+        { x: 910, y: 140, w: 22, h: 170, launchVx: -280, launchVy: -360, dir: -1, cooldown: 0, hitAnim: 0 },
+      ],
+      energyBall: { x: 210, y: 410, r: 16, vx: 0, vy: 0 },
+      target: { x: 750, y: 212, r: 32 },
+      winBadge: "PHASE 8 COMPLETE",
+      winTitle: "Target Hit!",
+      winDesc: "You bounced the glowing energy ball into the target ring!",
+      hints: [
+        { text: "Push Ball Right →", x: 210, y: 365 },
+        { text: "Bumper Launches Ball ↑", x: 410, y: 396 },
+      ],
+    },
   };
 
   // State
@@ -309,6 +347,8 @@
   let bumperWalls = [];
   let usedBumper = false;
   let wallBounces = 0;
+  let energyBall = null;
+  let targetHit = false;
   let pressurizedAnyTube = false;
   let rodeTube = false;
   let won = false;
@@ -326,6 +366,7 @@
     phase5Btn.classList.toggle("active", num === 5);
     phase6Btn.classList.toggle("active", num === 6);
     phase7Btn.classList.toggle("active", num === 7);
+    phase8Btn.classList.toggle("active", num === 8);
     levelBadgeEl.textContent = phase.levelBadge || "LEVEL 1";
     levelTitleEl.textContent = phase.levelTitle || "The Beginner Laboratory";
     phaseSubtitleEl.textContent = phase.subtitle;
@@ -359,11 +400,13 @@
     movedRight = false;
     didJump = false;
     hasCell = false;
-    filamentActive = currentPhase === 1 || currentPhase === 3 || currentPhase === 5 || currentPhase === 7;
+    filamentActive = currentPhase === 1 || currentPhase === 3 || currentPhase === 5 || currentPhase === 7 || currentPhase === 8;
     filamentGlow = filamentActive ? 1 : 0;
     tubes = (phase.tubes || []).map((t) => ({ ...t, active: false }));
     bumpers = (phase.bumpers || []).map((b) => ({ ...b, cooldown: 0, hitAnim: 0 }));
     bumperWalls = (phase.bumperWalls || []).map((w) => ({ ...w, cooldown: 0, hitAnim: 0 }));
+    energyBall = phase.energyBall ? { ...phase.energyBall } : null;
+    targetHit = false;
     usedBumper = false;
     wallBounces = 0;
     pressurizedAnyTube = false;
@@ -414,11 +457,17 @@
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Bumper &amp; Pressurize Tube (<kbd>E</kbd>)</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Complete the Measurement Test</span></div>
       `;
-    } else {
+    } else if (currentPhase === 7) {
       objectivesEl.innerHTML = `
         <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Bounce off 2 Bumper Walls</span></div>
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Reach the Wall Summit</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Filament Beacon</span></div>
+      `;
+    } else {
+      objectivesEl.innerHTML = `
+        <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Strike the Energy Ball</span></div>
+        <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Bounce it into the Target Ring</span></div>
+        <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Complete Phase 8</span></div>
       `;
     }
   }
@@ -490,9 +539,13 @@
       o1.classList.toggle("done", filamentActive);
       o2.classList.toggle("done", usedBumper && pressurizedAnyTube);
       o3.classList.toggle("done", won);
-    } else {
+    } else if (currentPhase === 7) {
       o1.classList.toggle("done", wallBounces >= 2);
       o2.classList.toggle("done", player.y + player.h <= 175 && player.x >= 635);
+      o3.classList.toggle("done", won);
+    } else {
+      o1.classList.toggle("done", !!energyBall && (Math.abs(energyBall.vx) > 20 || targetHit));
+      o2.classList.toggle("done", targetHit);
       o3.classList.toggle("done", won);
     }
   }
@@ -583,8 +636,9 @@
   phase5Btn.addEventListener("click", () => loadPhase(5));
   phase6Btn.addEventListener("click", () => loadPhase(6));
   phase7Btn.addEventListener("click", () => loadPhase(7));
+  phase8Btn.addEventListener("click", () => loadPhase(8));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 7) loadPhase(currentPhase + 1);
+    if (currentPhase < 8) loadPhase(currentPhase + 1);
     else loadPhase(1);
   });
 
@@ -745,6 +799,100 @@
       }
     }
 
+    // Energy ball physics
+    if (energyBall && !targetHit) {
+      const b = energyBall;
+      b.vy += GRAVITY * 0.65 * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+
+      if (b.x - b.r < 0) {
+        b.x = b.r;
+        b.vx = Math.abs(b.vx) * 0.8;
+      }
+      if (b.x + b.r > W) {
+        b.x = W - b.r;
+        b.vx = -Math.abs(b.vx) * 0.8;
+      }
+
+      for (const p of phase.platforms) {
+        const closestX = Math.max(p.x, Math.min(b.x, p.x + p.w));
+        const closestY = Math.max(p.y, Math.min(b.y, p.y + p.h));
+        const dx = b.x - closestX;
+        const dy = b.y - closestY;
+        if (dx * dx + dy * dy < b.r * b.r) {
+          if (Math.abs(dy) >= Math.abs(dx)) {
+            if (b.vy > 0 && b.y < p.y + p.h / 2) {
+              b.y = p.y - b.r;
+              b.vy = Math.abs(b.vy) > 90 ? -b.vy * 0.72 : 0;
+              b.vx *= 0.985;
+            } else if (b.vy < 0) {
+              b.y = p.y + p.h + b.r;
+              b.vy = -b.vy * 0.72;
+            }
+          } else {
+            b.vx = -b.vx * 0.8;
+          }
+        }
+      }
+
+      const pcx = player.x + player.w / 2;
+      const pcy = player.y + player.h / 2;
+      const pdx = b.x - pcx;
+      const pdy = b.y - pcy;
+      const pdist = Math.hypot(pdx, pdy);
+      if (pdist < b.r + 22 && pdist > 0.01) {
+        const nx = pdx / pdist;
+        const push = Math.max(240, Math.abs(player.vx) * 1.15);
+        b.vx = nx >= 0 ? push : -push;
+        b.vy = Math.min(b.vy, -190);
+        spawnBurst(b.x, b.y, "#38d9f5", 8);
+      }
+
+      for (const bmp of bumpers) {
+        const dx = b.x - bmp.x;
+        const dy = b.y - bmp.y;
+        if (Math.hypot(dx, dy) < bmp.r + b.r + 4) {
+          b.vx = bmp.launchVx * 0.95;
+          b.vy = bmp.launchVy * 0.92;
+          bmp.hitAnim = 1;
+          spawnBurst(b.x, b.y, "#f472b6", 16);
+        }
+      }
+
+      for (const w of bumperWalls) {
+        if (
+          b.x + b.r > w.x &&
+          b.x - b.r < w.x + w.w &&
+          b.y + b.r > w.y &&
+          b.y - b.r < w.y + w.h
+        ) {
+          b.vx = w.launchVx;
+          b.vy = w.launchVy;
+          w.hitAnim = 1;
+          spawnBurst(b.x, b.y, "#ffb84d", 14);
+        }
+      }
+
+      if (phase.target) {
+        const t = phase.target;
+        if (Math.hypot(b.x - t.x, b.y - t.y) < t.r + b.r * 0.4) {
+          targetHit = true;
+          won = true;
+          spawnBurst(t.x, t.y, "#4ade80", 30);
+          spawnBurst(t.x, t.y, "#38d9f5", 24);
+          winBadgeEl.textContent = phase.winBadge;
+          winTitleEl.textContent = phase.winTitle;
+          winDescEl.textContent = phase.winDesc;
+          nextPhaseBtn.textContent = currentPhase < 8 ? "Next Phase →" : "Back to P1";
+          finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
+          finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
+          finalJumpsEl.textContent = `${jumps}`;
+          winOverlay.classList.remove("hidden");
+        }
+      }
+    }
+
     if (player.y > H + 80) {
       respawn();
     }
@@ -785,7 +933,7 @@
         winBadgeEl.textContent = phase.winBadge;
         winTitleEl.textContent = phase.winTitle;
         winDescEl.textContent = phase.winDesc;
-        nextPhaseBtn.textContent = currentPhase < 7 ? "Next Phase →" : "Back to P1";
+        nextPhaseBtn.textContent = currentPhase < 8 ? "Next Phase →" : "Back to P1";
         finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
         finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
         finalJumpsEl.textContent = `${jumps}`;
@@ -905,6 +1053,50 @@
       ctx.font = "700 10px ui-monospace, monospace";
       ctx.textAlign = "left";
       ctx.fillText(p.label, p.x + 10, p.y + 16);
+    }
+  }
+
+  function drawEnergyBallAndTarget(timeSec) {
+    if (phase.target) {
+      const t = phase.target;
+      const pulse = 1 + Math.sin(timeSec * 4) * 0.08;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, t.r * pulse, 0, Math.PI * 2);
+      ctx.fillStyle = targetHit
+        ? "rgba(74, 222, 128, 0.28)"
+        : "rgba(56, 217, 245, 0.14)";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = targetHit ? "#4ade80" : "#38d9f5";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, t.r * 0.45, 0, Math.PI * 2);
+      ctx.strokeStyle = targetHit ? "#fff" : "#ffb84d";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (energyBall) {
+      const b = energyBall;
+      const glow = ctx.createRadialGradient(b.x, b.y, 2, b.x, b.y, b.r * 2.2);
+      glow.addColorStop(0, "rgba(56, 217, 245, 0.9)");
+      glow.addColorStop(0.5, "rgba(255, 184, 77, 0.35)");
+      glow.addColorStop(1, "rgba(56, 217, 245, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r * 2.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = "#e0f2fe";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#38d9f5";
+      ctx.stroke();
     }
   }
 
@@ -1286,6 +1478,7 @@
     drawPlatforms();
     drawBumperWalls();
     drawBumpers();
+    drawEnergyBallAndTarget(timeSec);
     drawPowerCell(timeSec);
     drawSwitch();
     drawBeacon(timeSec);
