@@ -10,6 +10,7 @@
   const phase1Btn = document.getElementById("phase1Btn");
   const phase2Btn = document.getElementById("phase2Btn");
   const phase3Btn = document.getElementById("phase3Btn");
+  const phase4Btn = document.getElementById("phase4Btn");
   const sparkCountEl = document.getElementById("sparkCount");
   const timerEl = document.getElementById("timer");
   const resetBtn = document.getElementById("resetBtn");
@@ -135,6 +136,44 @@
         { text: "Jump into Tube", x: 255, y: 196 },
       ],
     },
+    4: {
+      subtitle: "Phase 4 · First Elevation Measurement Point",
+      spawn: { x: 55, y: 412 },
+      platforms: [
+        { x: 0, y: 460, w: 280, h: 80, label: "BASE CAMP (0m)" },
+        { x: 330, y: 395, w: 150, h: 22, label: "LOWER RIDGE" },
+        { x: 120, y: 310, w: 140, h: 22, label: "CELL SHELF" },
+        { x: 520, y: 330, w: 160, h: 24, label: "VALVE DECK" },
+        { x: 700, y: 160, w: 260, h: 380, label: "ELEVATION PT 1" },
+      ],
+      beacon: { x: 855, y: 96, r: 24 },
+      sparks: [
+        { x: 190, y: 268 },
+        { x: 405, y: 352 },
+        { x: 600, y: 286 },
+        { x: 650, y: 175 },
+        { x: 770, y: 118 },
+      ],
+      powerCell: { x: 190, y: 280 },
+      switchObj: { x: 405, y: 395, w: 26, h: 36 },
+      conduit: [
+        { x: 405, y: 395 },
+        { x: 405, y: 430 },
+        { x: 855, y: 430 },
+        { x: 855, y: 122 },
+      ],
+      tubes: [
+        { id: 1, x: 622, y: 95, w: 58, h: 235, valveX: 560, valveY: 330, active: false, lift: 810 },
+      ],
+      winBadge: "LEVEL 1 COMPLETE",
+      winTitle: "Elevation Measured!",
+      winDesc: "You reached the first elevation measurement point and completed The Beginner Laboratory.",
+      hints: [
+        { text: "1. Cell", x: 190, y: 238 },
+        { text: "2. Switch (E)", x: 405, y: 330 },
+        { text: "3. Valve (E) → Climb!", x: 560, y: 265 },
+      ],
+    },
   };
 
   // State
@@ -164,6 +203,7 @@
     phase1Btn.classList.toggle("active", num === 1);
     phase2Btn.classList.toggle("active", num === 2);
     phase3Btn.classList.toggle("active", num === 3);
+    phase4Btn.classList.toggle("active", num === 4);
     phaseSubtitleEl.textContent = phase.subtitle;
     resetGame();
   }
@@ -228,6 +268,12 @@
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Ride the Barometric Air Column</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Reach the Upper Beacon</span></div>
       `;
+    } else {
+      objectivesEl.innerHTML = `
+        <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Power the Filament (Cell + <kbd>E</kbd>)</span></div>
+        <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Pressurize the Tube (<kbd>E</kbd>)</span></div>
+        <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Reach Elevation Point 1</span></div>
+      `;
     }
   }
 
@@ -282,9 +328,13 @@
       o1.classList.toggle("done", hasCell);
       o2.classList.toggle("done", filamentActive);
       o3.classList.toggle("done", won);
-    } else {
+    } else if (currentPhase === 3) {
       o1.classList.toggle("done", pressurizedAnyTube);
       o2.classList.toggle("done", rodeTube);
+      o3.classList.toggle("done", won);
+    } else {
+      o1.classList.toggle("done", filamentActive);
+      o2.classList.toggle("done", pressurizedAnyTube);
       o3.classList.toggle("done", won);
     }
   }
@@ -371,9 +421,9 @@
   phase1Btn.addEventListener("click", () => loadPhase(1));
   phase2Btn.addEventListener("click", () => loadPhase(2));
   phase3Btn.addEventListener("click", () => loadPhase(3));
+  phase4Btn.addEventListener("click", () => loadPhase(4));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase === 1) loadPhase(2);
-    else if (currentPhase === 2) loadPhase(3);
+    if (currentPhase < 4) loadPhase(currentPhase + 1);
     else loadPhase(1);
   });
 
@@ -531,7 +581,7 @@
         winBadgeEl.textContent = phase.winBadge;
         winTitleEl.textContent = phase.winTitle;
         winDescEl.textContent = phase.winDesc;
-        nextPhaseBtn.textContent = currentPhase < 3 ? "Next Phase →" : "Back to P1";
+        nextPhaseBtn.textContent = currentPhase < 4 ? "Next Phase →" : "Back to P1";
         finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
         finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
         finalJumpsEl.textContent = `${jumps}`;
@@ -903,6 +953,34 @@
     ctx.globalAlpha = 1;
   }
 
+  function drawElevationGauge() {
+    if (currentPhase !== 4) return;
+    const alt = Math.max(0, Math.round((460 - (player.y + player.h)) * 0.35));
+    const kPa = (101.3 - alt * 0.012).toFixed(1);
+
+    ctx.save();
+    ctx.fillStyle = "rgba(11, 17, 27, 0.8)";
+    ctx.beginPath();
+    ctx.roundRect(W - 156, 14, 142, 48, 10);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(56, 217, 245, 0.28)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = "#8fa3bd";
+    ctx.font = "700 10px ui-monospace, monospace";
+    ctx.textAlign = "left";
+    ctx.fillText("ELEVATION", W - 144, 30);
+    ctx.fillText("PRESSURE", W - 144, 49);
+
+    ctx.fillStyle = "#ffb84d";
+    ctx.textAlign = "right";
+    ctx.fillText(`${alt} m`, W - 26, 30);
+    ctx.fillStyle = "#38d9f5";
+    ctx.fillText(`${kPa} kPa`, W - 26, 49);
+    ctx.restore();
+  }
+
   function drawStatusFlash() {
     if (statusFlashTimer <= 0 || !statusFlash) return;
     ctx.save();
@@ -940,6 +1018,7 @@
     drawSparks(timeSec);
     drawPlayer();
     drawParticles();
+    drawElevationGauge();
     drawStatusFlash();
 
     requestAnimationFrame(loop);
