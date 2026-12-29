@@ -12,6 +12,7 @@
   const phase3Btn = document.getElementById("phase3Btn");
   const phase4Btn = document.getElementById("phase4Btn");
   const phase5Btn = document.getElementById("phase5Btn");
+  const phase6Btn = document.getElementById("phase6Btn");
   const sparkCountEl = document.getElementById("sparkCount");
   const timerEl = document.getElementById("timer");
   const resetBtn = document.getElementById("resetBtn");
@@ -207,6 +208,47 @@
         { text: "Chain the 2nd Bumper!", x: 550, y: 278 },
       ],
     },
+    6: {
+      subtitle: "Phase 6 · First Laboratory Measurement Test",
+      spawn: { x: 50, y: 412 },
+      platforms: [
+        { x: 0, y: 460, w: 270, h: 80, label: "TEST START" },
+        { x: 80, y: 335, w: 130, h: 22, label: "CELL RACK" },
+        { x: 320, y: 405, w: 150, h: 22, label: "SWITCH PAD" },
+        { x: 525, y: 325, w: 150, h: 24, label: "VALVE DECK" },
+        { x: 705, y: 155, w: 255, h: 385, label: "TEST TERMINAL" },
+      ],
+      beacon: { x: 860, y: 92, r: 24 },
+      sparks: [
+        { x: 145, y: 292 },
+        { x: 395, y: 362 },
+        { x: 505, y: 270 },
+        { x: 645, y: 175 },
+        { x: 775, y: 112 },
+      ],
+      powerCell: { x: 145, y: 305 },
+      switchObj: { x: 395, y: 405, w: 26, h: 36 },
+      conduit: [
+        { x: 395, y: 405 },
+        { x: 395, y: 440 },
+        { x: 860, y: 440 },
+        { x: 860, y: 118 },
+      ],
+      tubes: [
+        { id: 1, x: 618, y: 92, w: 56, h: 233, valveX: 558, valveY: 325, active: false, lift: 820 },
+      ],
+      bumpers: [
+        { x: 445, y: 393, r: 28, angle: -0.62, launchVx: 270, launchVy: -610, cooldown: 0, hitAnim: 0 },
+      ],
+      winBadge: "LAB TEST PASSED",
+      winTitle: "Beginner Lab Complete!",
+      winDesc: "You passed the first laboratory measurement test using every filament hypsometer tool.",
+      hints: [
+        { text: "1. Cell", x: 145, y: 262 },
+        { text: "2. Switch (E)", x: 395, y: 342 },
+        { text: "3. Bumper → Valve (E)", x: 558, y: 262 },
+      ],
+    },
   };
 
   // State
@@ -240,6 +282,7 @@
     phase3Btn.classList.toggle("active", num === 3);
     phase4Btn.classList.toggle("active", num === 4);
     phase5Btn.classList.toggle("active", num === 5);
+    phase6Btn.classList.toggle("active", num === 6);
     phaseSubtitleEl.textContent = phase.subtitle;
     resetGame();
   }
@@ -312,11 +355,17 @@
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Pressurize the Tube (<kbd>E</kbd>)</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Reach Elevation Point 1</span></div>
       `;
-    } else {
+    } else if (currentPhase === 5) {
       objectivesEl.innerHTML = `
         <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Bounce off an Angled Bumper</span></div>
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Land on the High Platform</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Reach the Filament Beacon</span></div>
+      `;
+    } else {
+      objectivesEl.innerHTML = `
+        <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Activate Filament (Cell + <kbd>E</kbd>)</span></div>
+        <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Bumper &amp; Pressurize Tube (<kbd>E</kbd>)</span></div>
+        <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Complete the Measurement Test</span></div>
       `;
     }
   }
@@ -380,9 +429,13 @@
       o1.classList.toggle("done", filamentActive);
       o2.classList.toggle("done", pressurizedAnyTube);
       o3.classList.toggle("done", won);
-    } else {
+    } else if (currentPhase === 5) {
       o1.classList.toggle("done", usedBumper);
       o2.classList.toggle("done", player.y + player.h <= 190 && player.x >= 700);
+      o3.classList.toggle("done", won);
+    } else {
+      o1.classList.toggle("done", filamentActive);
+      o2.classList.toggle("done", usedBumper && pressurizedAnyTube);
       o3.classList.toggle("done", won);
     }
   }
@@ -471,8 +524,9 @@
   phase3Btn.addEventListener("click", () => loadPhase(3));
   phase4Btn.addEventListener("click", () => loadPhase(4));
   phase5Btn.addEventListener("click", () => loadPhase(5));
+  phase6Btn.addEventListener("click", () => loadPhase(6));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 5) loadPhase(currentPhase + 1);
+    if (currentPhase < 6) loadPhase(currentPhase + 1);
     else loadPhase(1);
   });
 
@@ -650,7 +704,7 @@
         winBadgeEl.textContent = phase.winBadge;
         winTitleEl.textContent = phase.winTitle;
         winDescEl.textContent = phase.winDesc;
-        nextPhaseBtn.textContent = currentPhase < 5 ? "Next Phase →" : "Back to P1";
+        nextPhaseBtn.textContent = currentPhase < 6 ? "Next Phase →" : "Back to P1";
         finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
         finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
         finalJumpsEl.textContent = `${jumps}`;
@@ -1061,7 +1115,7 @@
   }
 
   function drawElevationGauge() {
-    if (currentPhase !== 4) return;
+    if (currentPhase !== 4 && currentPhase !== 6) return;
     const alt = Math.max(0, Math.round((460 - (player.y + player.h)) * 0.35));
     const kPa = (101.3 - alt * 0.012).toFixed(1);
 
