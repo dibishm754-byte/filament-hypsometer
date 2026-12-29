@@ -9,6 +9,7 @@
   const phaseSubtitleEl = document.getElementById("phaseSubtitle");
   const phase1Btn = document.getElementById("phase1Btn");
   const phase2Btn = document.getElementById("phase2Btn");
+  const phase3Btn = document.getElementById("phase3Btn");
   const sparkCountEl = document.getElementById("sparkCount");
   const timerEl = document.getElementById("timer");
   const resetBtn = document.getElementById("resetBtn");
@@ -94,12 +95,44 @@
         { x: 860, y: 290 },
         { x: 860, y: 252 },
       ],
+      tubes: [],
       winBadge: "PHASE 2 COMPLETE",
       winTitle: "Tungsten Filament Active!",
       winDesc: "You powered the circuit and ignited the lab's first tungsten filament.",
       hints: [
         { text: "1. Grab Power Cell", x: 215, y: 248 },
         { text: "2. Press E at Switch", x: 430, y: 184 },
+      ],
+    },
+    3: {
+      subtitle: "Phase 3 · Learn the Barometric Tubes",
+      spawn: { x: 60, y: 412 },
+      platforms: [
+        { x: 0, y: 460, w: 300, h: 80, label: "BASE MANIFOLD" },
+        { x: 340, y: 310, w: 240, h: 24, label: "MID DECK" },
+        { x: 640, y: 185, w: 320, h: 355, label: "UPPER OBSERVATORY" },
+      ],
+      beacon: { x: 860, y: 118, r: 24 },
+      sparks: [
+        { x: 255, y: 390 },
+        { x: 255, y: 280 },
+        { x: 460, y: 265 },
+        { x: 590, y: 215 },
+        { x: 750, y: 142 },
+      ],
+      powerCell: null,
+      switchObj: null,
+      conduit: [],
+      tubes: [
+        { id: 1, x: 225, y: 215, w: 60, h: 245, valveX: 165, valveY: 460, active: false, lift: 760 },
+        { id: 2, x: 560, y: 120, w: 60, h: 245, valveX: 485, valveY: 310, active: false, lift: 790 },
+      ],
+      winBadge: "PHASE 3 COMPLETE",
+      winTitle: "Barometric Mastery!",
+      winDesc: "You pressurized the barometric tubes and rode the air columns to the observatory.",
+      hints: [
+        { text: "Press E at Valve", x: 165, y: 392 },
+        { text: "Jump into Tube", x: 255, y: 196 },
       ],
     },
   };
@@ -117,6 +150,9 @@
   let hasCell = false;
   let filamentActive = false;
   let filamentGlow = 0;
+  let tubes = [];
+  let pressurizedAnyTube = false;
+  let rodeTube = false;
   let won = false;
   let lastTime = 0;
   let statusFlash = "";
@@ -127,6 +163,7 @@
     phase = PHASES[num];
     phase1Btn.classList.toggle("active", num === 1);
     phase2Btn.classList.toggle("active", num === 2);
+    phase3Btn.classList.toggle("active", num === 3);
     phaseSubtitleEl.textContent = phase.subtitle;
     resetGame();
   }
@@ -158,8 +195,11 @@
     movedRight = false;
     didJump = false;
     hasCell = false;
-    filamentActive = currentPhase === 1;
-    filamentGlow = currentPhase === 1 ? 1 : 0;
+    filamentActive = currentPhase === 1 || currentPhase === 3;
+    filamentGlow = filamentActive ? 1 : 0;
+    tubes = (phase.tubes || []).map((t) => ({ ...t, active: false }));
+    pressurizedAnyTube = false;
+    rodeTube = false;
     won = false;
     statusFlash = "";
     statusFlashTimer = 0;
@@ -176,11 +216,17 @@
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Jump <kbd>Space</kbd> / <kbd>W</kbd></span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Reach the Filament Beacon</span></div>
       `;
-    } else {
+    } else if (currentPhase === 2) {
       objectivesEl.innerHTML = `
         <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Collect the Power Cell</span></div>
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Flip the Switch <kbd>E</kbd></span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Reach the Lit Tungsten Filament</span></div>
+      `;
+    } else {
+      objectivesEl.innerHTML = `
+        <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Pressurize a Tube <kbd>E</kbd></span></div>
+        <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Ride the Barometric Air Column</span></div>
+        <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Reach the Upper Beacon</span></div>
       `;
     }
   }
@@ -232,11 +278,24 @@
       o1.classList.toggle("done", movedLeft && movedRight);
       o2.classList.toggle("done", didJump);
       o3.classList.toggle("done", won);
-    } else {
+    } else if (currentPhase === 2) {
       o1.classList.toggle("done", hasCell);
       o2.classList.toggle("done", filamentActive);
       o3.classList.toggle("done", won);
+    } else {
+      o1.classList.toggle("done", pressurizedAnyTube);
+      o2.classList.toggle("done", rodeTube);
+      o3.classList.toggle("done", won);
     }
+  }
+
+  function findNearbyValve() {
+    for (const t of tubes) {
+      const dx = player.x + player.w / 2 - t.valveX;
+      const dy = player.y + player.h - t.valveY;
+      if (Math.hypot(dx, dy) < 52) return t;
+    }
+    return null;
   }
 
   function isNearSwitch() {
@@ -247,7 +306,27 @@
   }
 
   function tryInteract() {
-    if (won || !phase.switchObj || filamentActive) return;
+    if (won) return;
+
+    const valveTube = findNearbyValve();
+    if (valveTube) {
+      valveTube.active = !valveTube.active;
+      if (valveTube.active) pressurizedAnyTube = true;
+      flashMessage(
+        valveTube.active
+          ? `Tube ${valveTube.id} Pressurized: 145 kPa`
+          : `Tube ${valveTube.id} Depressurized: 101 kPa`
+      );
+      spawnBurst(
+        valveTube.valveX,
+        valveTube.valveY - 24,
+        valveTube.active ? "#38d9f5" : "#94a3b8",
+        16
+      );
+      return;
+    }
+
+    if (!phase.switchObj || filamentActive) return;
     if (!isNearSwitch()) return;
     if (!hasCell) {
       flashMessage("Power Cell required first!");
@@ -291,12 +370,11 @@
   playAgainBtn.addEventListener("click", resetGame);
   phase1Btn.addEventListener("click", () => loadPhase(1));
   phase2Btn.addEventListener("click", () => loadPhase(2));
+  phase3Btn.addEventListener("click", () => loadPhase(3));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase === 1) {
-      loadPhase(2);
-    } else {
-      loadPhase(1);
-    }
+    if (currentPhase === 1) loadPhase(2);
+    else if (currentPhase === 2) loadPhase(3);
+    else loadPhase(1);
   });
 
   function update(dt) {
@@ -355,6 +433,16 @@
 
     player.vy += GRAVITY * dt;
     player.vy = Math.min(player.vy, 900);
+
+    // Barometric tube upward air lift
+    for (const t of tubes) {
+      if (!t.active) continue;
+      if (rectsOverlap(player, t)) {
+        player.vy -= (GRAVITY + t.lift) * dt;
+        player.vy = Math.max(player.vy, -360);
+        rodeTube = true;
+      }
+    }
 
     // Move X
     player.x += player.vx * dt;
@@ -443,7 +531,7 @@
         winBadgeEl.textContent = phase.winBadge;
         winTitleEl.textContent = phase.winTitle;
         winDescEl.textContent = phase.winDesc;
-        nextPhaseBtn.textContent = currentPhase === 1 ? "Next Phase →" : "Back to P1";
+        nextPhaseBtn.textContent = currentPhase < 3 ? "Next Phase →" : "Back to P1";
         finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
         finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
         finalJumpsEl.textContent = `${jumps}`;
@@ -596,6 +684,68 @@
     ctx.fillStyle = "#38d9f5";
     ctx.fillRect(x - 6, y + 4, 12, 6);
     ctx.fillRect(x - 6, y - 4, 12, 6);
+  }
+
+  function drawTubes(timeSec) {
+    for (const t of tubes) {
+      // Tube glass body
+      ctx.fillStyle = t.active
+        ? "rgba(56, 217, 245, 0.14)"
+        : "rgba(148, 163, 184, 0.06)";
+      ctx.fillRect(t.x, t.y, t.w, t.h);
+
+      // Animated rising air chevrons when pressurized
+      if (t.active) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(t.x, t.y, t.w, t.h);
+        ctx.clip();
+        ctx.strokeStyle = "rgba(56, 217, 245, 0.65)";
+        ctx.lineWidth = 2.5;
+        const step = 36;
+        const offset = (timeSec * 140) % step;
+        for (let y = t.y + t.h - offset; y > t.y - step; y -= step) {
+          ctx.beginPath();
+          ctx.moveTo(t.x + 14, y + 10);
+          ctx.lineTo(t.x + t.w / 2, y - 4);
+          ctx.lineTo(t.x + t.w - 14, y + 10);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Tube rails & pressure badge
+      ctx.strokeStyle = t.active ? "#38d9f5" : "#475569";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(t.x, t.y, t.w, t.h);
+
+      ctx.fillStyle = t.active ? "#38d9f5" : "#94a3b8";
+      ctx.font = "700 10px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(t.active ? "145 kPa" : "101 kPa", t.x + t.w / 2, t.y - 8);
+
+      // Valve wheel stand
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(t.valveX - 4, t.valveY - 30, 8, 30);
+      ctx.beginPath();
+      ctx.arc(t.valveX, t.valveY - 30, 11, 0, Math.PI * 2);
+      ctx.strokeStyle = t.active ? "#4ade80" : "#ffb84d";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Prompt when near valve
+      const dx = player.x + player.w / 2 - t.valveX;
+      const dy = player.y + player.h - t.valveY;
+      if (Math.hypot(dx, dy) < 52) {
+        ctx.fillStyle = t.active ? "#4ade80" : "#ffd166";
+        ctx.font = "700 11px system-ui, sans-serif";
+        ctx.fillText(
+          t.active ? "E: Depressurize" : "E: Pressurize",
+          t.valveX,
+          t.valveY - 50
+        );
+      }
+    }
   }
 
   function drawSwitch() {
@@ -782,6 +932,7 @@
 
     drawBackground();
     drawConduit(timeSec);
+    drawTubes(timeSec);
     drawPlatforms();
     drawPowerCell(timeSec);
     drawSwitch();
