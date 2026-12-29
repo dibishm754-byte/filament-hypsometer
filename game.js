@@ -22,6 +22,7 @@
   const phase11Btn = document.getElementById("phase11Btn");
   const phase12Btn = document.getElementById("phase12Btn");
   const phase13Btn = document.getElementById("phase13Btn");
+  const phase14Btn = document.getElementById("phase14Btn");
   const sparkCountEl = document.getElementById("sparkCount");
   const timerEl = document.getElementById("timer");
   const resetBtn = document.getElementById("resetBtn");
@@ -531,6 +532,46 @@
         { text: "Ride the Moving Shuttles →", x: 310, y: 325 },
       ],
     },
+    14: {
+      levelBadge: "LEVEL 3",
+      levelTitle: "The Overheating Laboratory",
+      subtitle: "Phase 14 · Avoid Dangerous Hot Glass Anodes",
+      spawn: { x: 50, y: 412 },
+      platforms: [
+        { x: 0, y: 460, w: 280, h: 80, label: "HEAT ZONE A" },
+        { x: 320, y: 385, w: 240, h: 22, label: "ANODE DECK" },
+        { x: 600, y: 300, w: 120, h: 20, label: "SHUTTLE", moving: true, axis: "y", range: 55, speed: 1.5, phase: 0.4 },
+        { x: 760, y: 200, w: 200, h: 340, label: "COOLING EXIT" },
+      ],
+      beacon: { x: 870, y: 136, r: 24 },
+      sparks: [
+        { x: 220, y: 410 },
+        { x: 400, y: 335 },
+        { x: 510, y: 335 },
+        { x: 660, y: 230 },
+        { x: 810, y: 158 },
+      ],
+      powerCell: null,
+      switchObj: null,
+      conduit: [],
+      tubes: [],
+      bumpers: [],
+      bumperWalls: [],
+      anodes: [
+        { x: 185, y: 424, w: 26, h: 36, offset: 0 },
+        { x: 370, y: 349, w: 26, h: 36, offset: 1.2 },
+        { x: 445, y: 349, w: 26, h: 36, offset: 2.4 },
+        { x: 515, y: 349, w: 26, h: 36, offset: 0.6 },
+        { x: 800, y: 164, w: 26, h: 36, offset: 1.8 },
+      ],
+      mechanisms: [],
+      winBadge: "PHASE 14 COMPLETE",
+      winTitle: "Heat Gauntlet Cleared!",
+      winDesc: "You dodged every dangerous hot glass anode in the Overheating Lab.",
+      hints: [
+        { text: "Time jumps past glowing red anodes!", x: 440, y: 300 },
+      ],
+    },
   };
 
   // State
@@ -579,6 +620,7 @@
     phase11Btn.classList.toggle("active", num === 11);
     phase12Btn.classList.toggle("active", num === 12);
     phase13Btn.classList.toggle("active", num === 13);
+    phase14Btn.classList.toggle("active", num === 14);
     levelBadgeEl.textContent = phase.levelBadge || "LEVEL 1";
     levelTitleEl.textContent = phase.levelTitle || "The Beginner Laboratory";
     phaseSubtitleEl.textContent = phase.subtitle;
@@ -612,7 +654,7 @@
     movedRight = false;
     didJump = false;
     hasCell = false;
-    filamentActive = currentPhase === 1 || currentPhase === 3 || currentPhase === 5 || currentPhase === 7 || currentPhase === 8 || currentPhase === 9 || currentPhase === 10 || currentPhase === 13;
+    filamentActive = currentPhase === 1 || currentPhase === 3 || currentPhase === 5 || currentPhase === 7 || currentPhase === 8 || currentPhase === 9 || currentPhase === 10 || currentPhase === 13 || currentPhase === 14;
     filamentGlow = filamentActive ? 1 : 0;
     platforms = phase.platforms.map((p) => ({
       ...p,
@@ -714,11 +756,17 @@
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Pressurize the Tube (<kbd>E</kbd>)</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Complete Level 2</span></div>
       `;
-    } else {
+    } else if (currentPhase === 13) {
       objectivesEl.innerHTML = `
         <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Board a Moving Platform</span></div>
         <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Cross to the Cooling Bay</span></div>
         <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Touch the Filament Beacon</span></div>
+      `;
+    } else {
+      objectivesEl.innerHTML = `
+        <div class="obj-item" id="obj-1"><span class="obj-dot"></span><span>Dodge the Hot Glass Anodes</span></div>
+        <div class="obj-item" id="obj-2"><span class="obj-dot"></span><span>Ride the Vertical Shuttle</span></div>
+        <div class="obj-item" id="obj-3"><span class="obj-dot"></span><span>Reach the Cooling Exit</span></div>
       `;
     }
   }
@@ -817,9 +865,13 @@
       o1.classList.toggle("done", allOn);
       o2.classList.toggle("done", pressurizedAnyTube);
       o3.classList.toggle("done", won);
-    } else {
+    } else if (currentPhase === 13) {
       o1.classList.toggle("done", player.x >= 250);
       o2.classList.toggle("done", player.x >= 785 && player.y + player.h <= 185);
+      o3.classList.toggle("done", won);
+    } else {
+      o1.classList.toggle("done", player.x >= 560);
+      o2.classList.toggle("done", player.x >= 600);
       o3.classList.toggle("done", won);
     }
   }
@@ -935,8 +987,9 @@
   phase11Btn.addEventListener("click", () => loadPhase(11));
   phase12Btn.addEventListener("click", () => loadPhase(12));
   phase13Btn.addEventListener("click", () => loadPhase(13));
+  phase14Btn.addEventListener("click", () => loadPhase(14));
   nextPhaseBtn.addEventListener("click", () => {
-    if (currentPhase < 13) loadPhase(currentPhase + 1);
+    if (currentPhase < 14) loadPhase(currentPhase + 1);
     else loadPhase(1);
   });
 
@@ -1211,7 +1264,7 @@
           winBadgeEl.textContent = phase.winBadge;
           winTitleEl.textContent = phase.winTitle;
           winDescEl.textContent = phase.winDesc;
-          nextPhaseBtn.textContent = currentPhase < 13 ? "Next Phase →" : "Back to P1";
+          nextPhaseBtn.textContent = currentPhase < 14 ? "Next Phase →" : "Back to P1";
           finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
           finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
           finalJumpsEl.textContent = `${jumps}`;
@@ -1275,7 +1328,7 @@
         winBadgeEl.textContent = phase.winBadge;
         winTitleEl.textContent = phase.winTitle;
         winDescEl.textContent = phase.winDesc;
-        nextPhaseBtn.textContent = currentPhase < 13 ? "Next Phase →" : "Back to P1";
+        nextPhaseBtn.textContent = currentPhase < 14 ? "Next Phase →" : "Back to P1";
         finalTimeEl.textContent = `${elapsed.toFixed(1)}s`;
         finalSparksEl.textContent = `${sparks.filter((s) => s.collected).length} / ${sparks.length}`;
         finalJumpsEl.textContent = `${jumps}`;
